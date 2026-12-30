@@ -14,17 +14,47 @@
 
 ![A page with links, tasks and a table](docs/editor.jpg)
 
-## What you get
+## What is it for?
 
-| | |
-|---|---|
-| **Pages and links** | Connect pages with `[[name]]`. Links follow when you rename. |
-| **Tasks** | Folders, dates and sizes, all in one list. |
-| **Board** | Cards, columns and connections, with the estimated time at the end of each chain. |
-| **Export and import** | Word, LibreOffice and PDF out. Obsidian, Joplin, Word, LibreOffice and HTML in. |
-| **Yours** | Plain Markdown files. No account, no cloud requirement, no third-party packages to install. |
+An idea on a scrap of paper, the shopping list on your phone, the plan in a file called `final_v2.docx`: Lacuna Notes brings that together. It is a notebook for people who plan things, whether that is a thesis, a club event, a renovation or the next week at work. You write pages, connect them, tick off tasks and see what is due.
+
+There is no account and no server. A notebook is an ordinary folder, a page is an ordinary text file in it. You can read your notes with any editor, even without this program.
+
+## What you can do
+
+### Write
+The page looks finished while you write. Click a paragraph to change it, click elsewhere and it is formatted again. Headings, lists, quotes, colours, highlighting, comments, pictures and attachments are one click away. **Tables are edited as a grid**: click a cell and type, `Tab` moves on. A source view (`Ctrl+E`) shows the plain Markdown.
+
+### Connect
+Type `[[` and pick a page. Links to pages that do not exist yet create them on click, renaming a page updates the links and every page shows who links to it. Subpages give you a tree, `#tags` cut across it.
+
+### Plan
+Any line can become a task. All tasks from all pages meet in one list, sorted by date or by page. You can file them into folders while they stay on their page, give them a size (1–2 h, 4 h, 8–16 h), a due date or a repeat rule. The calendar shows due tasks and dates from your text.
+
+![The tasks tab](docs/manual/en-tasks.jpg)
+
+### See the whole project
+On the board you arrange cards in columns and connect them: first this, then that. At the end of each chain you see the total effort and the longest path. A card can be a real task: tick it on the board and it is done in the note.
 
 ![A board with three columns and connected cards](docs/board.jpg)
+
+### Find it again
+`Ctrl+P` jumps to a page. The search looks through everything and understands filters such as `hat:offen` (open tasks), `datum:woche` (dates this week) or `-word` to exclude. The filter words are German.
+
+### Keep it safe
+Earlier versions of each page are kept and can be compared and restored. Deleted pages go to a trash folder first. To use a second computer, put the notebook into a folder that OneDrive, Nextcloud, Dropbox or Google Drive syncs.
+
+### Move in and out
+Import from Markdown folders (Obsidian, Joplin export), Word, LibreOffice, HTML and text. Export the whole notebook to Word, LibreOffice or PDF. Your originals are only read.
+
+Templates, a quick-capture inbox, keyboard shortcuts, light and dark theme and a German or English interface are included. The [manual](https://odnar-lab.github.io/lacuna-notes/LacunaNotes-Manual.html) walks through all of it with one example project.
+
+## Privacy and limits
+
+- The program goes online only when you click *Check for updates* or a web link.
+- The interface is reachable only on your own computer and protected by a secret key.
+- **Notes are not encrypted.** Do not store passwords in them.
+- No mobile app, no sync service of its own and no live editing with others.
 
 ## Start
 
