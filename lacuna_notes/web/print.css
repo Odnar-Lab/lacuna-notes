@@ -1,0 +1,9 @@
+body{font-family:Calibri,"Segoe UI",sans-serif;max-width:17cm;margin:0 auto;padding:1cm;color:#1c2029;line-height:1.5}
+h1.title{font-size:26pt;margin-bottom:0}.meta{color:#6b7385}h1,h2,h3,h4{break-after:avoid}
+pre{background:#f1f3f6;padding:8px;white-space:pre-wrap}code{font-family:Consolas,monospace}
+table{border-collapse:collapse}td,th{border:1px solid #a0a6b4;padding:4px 8px;text-align:left}
+blockquote{border-left:3px solid #00b96b;margin-left:0;padding-left:1em}img{max-width:100%}li.task{list-style:none}
+a,.wiki{color:#00875a}.bar{position:sticky;top:0;background:#fff;padding:8px 0;text-align:right}
+button{background:#00b96b;color:#fff;border:0;border-radius:6px;padding:8px 16px;font:inherit;cursor:pointer}
+@media print{.bar{display:none}body{max-width:none;padding:0}}
+@page{size:A4;margin:2cm}

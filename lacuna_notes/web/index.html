@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lacuna Notes</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="welcome" hidden></div>
+
+  <div id="app" hidden>
+    <aside id="sidebar">
+      <div class="sb-head">
+        <button id="nbSwitch" class="nb-switch" title="Notizbuch wechseln"></button>
+        <button id="btnNewPage" class="icon-btn sb-icon" title="Neue Seite (Strg+N)"></button>
+      </div>
+      <div class="sb-search">
+        <span class="sb-search-icon" id="searchIcon"></span>
+        <input id="searchInput" type="search" placeholder="Suchen …  (Strg+Umschalt+F)" autocomplete="off" spellcheck="false">
+      </div>
+      <nav class="sb-tabs" id="sbTabs"></nav>
+      <div id="sbBody" class="sb-body"></div>
+      <div class="sb-foot">
+        <button id="syncBadge" class="sync-badge" title="Synchronisierung"></button>
+        <span class="grow"></span>
+        <button id="btnInbox" class="icon-btn sb-icon inbox-btn" title="Inbox sortieren"></button>
+        <button id="btnTrash" class="icon-btn sb-icon" title="Papierkorb"></button>
+        <button id="btnSettings" class="icon-btn sb-icon" title="Einstellungen"></button>
+      </div>
+    </aside>
+    <div id="sbResizer" class="resizer" title="Breite ändern"></div>
+
+    <main id="main">
+      <header id="topbar">
+        <div class="tb-nav">
+          <button id="btnBack" class="icon-btn" title="Zurück (Alt+←)"></button>
+          <button id="btnForward" class="icon-btn" title="Vor (Alt+→)"></button>
+        </div>
+        <div class="tb-spacer"></div>
+        <div class="tb-actions">
+          <button id="btnSource" class="icon-btn" title="Quelltext ein-/ausblenden (Strg+E)"></button>
+          <button id="btnPanel" class="icon-btn" title="Seitenpanel (Strg+Umschalt+B)"></button>
+          <button id="btnMore" class="icon-btn" title="Mehr"></button>
+        </div>
+      </header>
+      <div id="toolbar" class="toolbar"></div>
+      <div id="banners"></div>
+      <section id="content">
+        <div id="editorPane" class="pane">
+          <textarea id="editor" spellcheck="true" lang="de" autocomplete="off" autocapitalize="off"
+                    placeholder="Schreibe hier … Mit [[ verknüpfst du Seiten."></textarea>
+        </div>
+        <div id="previewPane" class="pane"><article id="preview" class="md"></article></div>
+        <div id="emptyState" class="empty-state" hidden></div>
+      </section>
+      <footer id="statusbar">
+        <span id="saveState" class="status-item"></span>
+        <span class="grow"></span>
+        <span id="statWords" class="status-item"></span>
+        <span id="statPos" class="status-item"></span>
+      </footer>
+    </main>
+
+    <aside id="panel">
+      <div id="panelBody" class="panel-body"></div>
+    </aside>
+  </div>
+
+  <div id="layer"></div>
+
+  <script src="js/web.js"></script>
+  <script src="vendor/marked.umd.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script src="js/parse.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/md.js"></script>
+  <script src="js/codedetect.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/live.js"></script>
+  <script src="js/dialogs.js"></script>
+  <script src="js/sidebar.js"></script>
+  <script src="js/panel.js"></script>
+  <script src="js/palette.js"></script>
+  <script src="js/io.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

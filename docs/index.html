@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lacuna Notes – Notizen als einfache Dateien</title>
+<meta name="description" content="Aufgeräumte Notizen als Markdown-Dateien auf dem eigenen Rechner: Seiten, Aufgaben, Board, Export nach Word, LibreOffice und PDF.">
+<link rel="icon" href="logo.png">
+<style>
+:root{--bg:#0f1115;--card:#181a21;--line:#272a34;--text:#e9ebf0;--dim:#9aa1b2;--green:#1fc47d;--deep:#0f8a58}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:17px/1.6 system-ui,"Segoe UI",sans-serif;overflow-x:hidden}
+.wrap{max-width:1080px;margin:auto;padding:0 24px}
+a{color:var(--green)}
+nav{display:flex;align-items:center;gap:12px;padding:20px 0}
+nav img{width:36px;height:36px}
+nav b{flex:1}
+nav button{background:none;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 14px;cursor:pointer;font:inherit}
+header{text-align:center;padding:56px 0 24px;position:relative}
+header::before{content:"";position:absolute;inset:-160px -20% auto;height:720px;background:radial-gradient(closest-side,rgba(31,196,125,.28),transparent);z-index:-1}
+.logo{width:148px;height:148px;filter:drop-shadow(0 18px 40px rgba(31,196,125,.55));animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-10px)}}
+h1{font-size:clamp(2.6rem,8vw,5.2rem);line-height:1.05;letter-spacing:-.03em;margin:20px 0 12px}
+h1 span{background:linear-gradient(100deg,#5df0b0,var(--green),#0aa86a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(1.1rem,2.6vw,1.45rem);color:var(--dim);max-width:720px;margin:auto}
+.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:32px 0}
+.btn{padding:13px 26px;border-radius:12px;text-decoration:none;font-weight:600;border:1px solid var(--line);color:var(--text)}
+.btn.main{background:linear-gradient(120deg,var(--green),var(--deep));border:0;color:#04170e;box-shadow:0 12px 36px rgba(31,196,125,.35)}
+.shot{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--line);box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 6px rgba(31,196,125,.08)}
+.hero{perspective:1600px;margin-top:20px}
+.hero img{transform:rotateX(7deg);transform-origin:top;transition:transform .6s}
+.hero img:hover{transform:none}
+section{padding:80px 0 0}
+h2{font-size:clamp(1.8rem,4vw,2.6rem);letter-spacing:-.02em;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;transition:.25s}
+.card:hover{transform:translateY(-4px);border-color:var(--green)}
+.card h3{color:var(--green);font-size:1.15rem;margin-bottom:6px}
+.card p,li{color:var(--dim)}
+ol,ul{padding-left:22px}
+code{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+footer{margin-top:90px;border-top:1px solid var(--line);padding:28px 0 48px;color:var(--dim);font-size:.95rem}
+html[lang=de] [lang=en],html[lang=en] [lang=de]{display:none}
+@media(prefers-reduced-motion:reduce){.logo{animation:none}.hero img{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><img src="logo.png" alt=""><b>Lacuna Notes</b><button type="button" id="lang">English</button></nav>
+
+<header>
+<img class="logo" src="logo.png" alt="Lacuna Notes">
+<h1 lang="de">Deine Notizen.<br><span>Deine Dateien.</span></h1>
+<h1 lang="en">Your notes.<br><span>Your files.</span></h1>
+<p class="lead" lang="de">Aufgeräumt schreiben, verlinken und planen. Jede Seite ist eine Markdown-Datei auf deinem Rechner, ohne Konto und ohne Server im Netz.</p>
+<p class="lead" lang="en">Write, link and plan without clutter. Every page is a Markdown file on your computer, with no account and no server on the internet.</p>
+<div class="cta">
+<a class="btn main" href="https://github.com/Odnar-Lab/lacuna-notes"><span lang="de">Herunterladen</span><span lang="en">Download</span></a>
+<a class="btn" href="#start"><span lang="de">So startest du</span><span lang="en">How to start</span></a>
+</div>
+<div class="hero"><img class="shot" src="editor.jpg" width="1280" height="800" alt="Lacuna Notes: Seite mit Links, Aufgaben und Tabelle"></div>
+</header>
+
+<section>
+<h2 lang="de">Alles drin, was ein Projekt braucht</h2>
+<h2 lang="en">What a project needs</h2>
+<div class="grid">
+<div class="card" lang="de"><h3>Seiten und Links</h3><p>Mit [[Seitenname]] verknüpfen. Beim Umbenennen ziehen die Links mit.</p></div>
+<div class="card" lang="en"><h3>Pages and links</h3><p>Connect pages with [[page name]]. Links follow when you rename.</p></div>
+<div class="card" lang="de"><h3>Aufgaben und Kalender</h3><p>Kästchen in jeder Seite, Termine dazu, alles gesammelt in einer Liste.</p></div>
+<div class="card" lang="en"><h3>Tasks and calendar</h3><p>Checkboxes on any page, add dates, see them all in one list.</p></div>
+<div class="card" lang="de"><h3>Word, LibreOffice und PDF</h3><p>Das ganze Notizbuch als .docx, .odt oder über die Druckansicht als PDF.</p></div>
+<div class="card" lang="en"><h3>Word, LibreOffice and PDF</h3><p>The whole notebook as .docx, .odt or PDF via the print view.</p></div>
+<div class="card" lang="de"><h3>Umziehen</h3><p>Markdown-Ordner aus Obsidian oder Joplin sowie Word-, LibreOffice-, HTML- und Textdateien importieren.</p></div>
+<div class="card" lang="en"><h3>Moving in</h3><p>Import Markdown folders from Obsidian or Joplin as well as Word, LibreOffice, HTML and text files.</p></div>
+<div class="card" lang="de"><h3>Versionen und Papierkorb</h3><p>Ältere Stände wiederherstellen und Gelöschtes zurückholen.</p></div>
+<div class="card" lang="en"><h3>History and trash</h3><p>Restore older versions and bring back deleted pages.</p></div>
+<div class="card" lang="de"><h3>Auf mehreren Geräten</h3><p>Lege das Notizbuch in einen synchronisierten Ordner, zum Beispiel OneDrive.</p></div>
+<div class="card" lang="en"><h3>Several devices</h3><p>Put the notebook into a synced folder, for example OneDrive.</p></div>
+</div>
+</section>
+
+<section>
+<h2 lang="de">Ein Board, ganz ohne Schnickschnack</h2>
+<h2 lang="en">A board without the frills</h2>
+<p class="card" lang="de" style="margin-bottom:24px">Karten ziehen, mit Pfeilen verbinden, Scrum-Spalten anlegen und auf Seiten verweisen.</p>
+<p class="card" lang="en" style="margin-bottom:24px">Drag cards, connect them with arrows, add Scrum columns and point to pages.</p>
+<img class="shot" src="board.jpg" width="1280" height="800" alt="Board mit Spalten Offen, In Arbeit und Fertig" loading="lazy">
+</section>
+
+<section>
+<h2 lang="de">Zusammen mit Lacuna Agent</h2>
+<h2 lang="en">Together with Lacuna Agent</h2>
+<p lang="de">Gib <a href="https://github.com/Odnar-Lab/lacuna-agent">Lacuna Agent</a> den Notizordner als Arbeitsordner. Er liest und schreibt dann dieselben Dateien, und Änderungen erscheinen nach wenigen Sekunden.</p>
+<p lang="en">Give <a href="https://github.com/Odnar-Lab/lacuna-agent">Lacuna Agent</a> your notes folder as its working folder. It reads and writes the same files and changes show up within seconds.</p>
+</section>
+
+<section id="start">
+<h2 lang="de">In drei Schritten</h2>
+<h2 lang="en">Three steps</h2>
+<ol lang="de"><li>Python 3 installieren</li><li>Lacuna Notes herunterladen und entpacken</li><li><code>Lacuna-Notes.pyw</code> doppelt anklicken</li></ol>
+<ol lang="en"><li>Install Python 3</li><li>Download and unpack Lacuna Notes</li><li>Double-click <code>Lacuna-Notes.pyw</code></li></ol>
+</section>
+
+<section>
+<h2 lang="de">Ehrlich gesagt</h2>
+<h2 lang="en">To be honest</h2>
+<ul lang="de"><li>Getestet unter Windows. Eine Handy-App gibt es nicht.</li><li>Beim Import fehlen Fußnoten, Kommentare, Textfelder, Zeichnungen, Farben und Schriftarten.</li><li>Es ist ein kleines Projekt. Halte von wichtigen Notizen eine Sicherung.</li></ul>
+<ul lang="en"><li>Tested on Windows. There is no phone app.</li><li>Import leaves out footnotes, comments, text boxes, drawings, colours and fonts.</li><li>It is a small project. Keep a backup of important notes.</li></ul>
+</section>
+
+<footer>Odnar-Lab · MIT</footer>
+</div>
+<script>
+const b=document.getElementById('lang'),root=document.documentElement;
+const set=l=>{root.lang=l;b.textContent=l==='de'?'English':'Deutsch'};
+if(!navigator.language.startsWith('de'))set('en');
+b.onclick=()=>set(root.lang==='de'?'en':'de');
+</script>
+</body>
+</html>
