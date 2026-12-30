@@ -58,13 +58,15 @@ Templates, a quick-capture inbox, keyboard shortcuts, light and dark theme and a
 
 ## Start
 
-You need [Python](https://www.python.org/downloads/) 3.10 or newer. Download the [latest release](https://github.com/Odnar-Lab/lacuna-notes/releases/latest), unpack it and start:
+You need [Python](https://www.python.org/downloads/) 3.10 or newer. Download the [latest release](https://github.com/Odnar-Lab/lacuna-notes/releases/latest), unpack it and **double-click once**:
 
-| System | Start |
-|---|---|
-| Windows | double-click `Lacuna-Notes.pyw` |
-| macOS | double-click `start.command` |
-| Linux | `sh start.sh` |
+| System | Install | Afterwards |
+|---|---|---|
+| Windows | `Installieren.cmd` | “Lacuna Notes” in the start menu and on the desktop |
+| macOS | `Installieren.command` | app in your Applications folder and on the desktop |
+| Linux | `sh installieren.sh` | entry in the application menu and on the desktop |
+
+The program stays in the unpacked folder, so put it where it may stay. To try it without shortcuts, start `start.cmd`, `start.command` or `start.sh`.
 
 Lacuna Notes is developed on Windows. macOS and Linux are untried so far.
 

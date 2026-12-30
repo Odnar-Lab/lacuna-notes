@@ -58,13 +58,15 @@ Dazu kommen Vorlagen, eine Inbox für schnelle Notizen, Tastenkürzel, helles un
 
 ## Loslegen
 
-Du brauchst [Python](https://www.python.org/downloads/) ab Version 3.10. Lade die [neueste Version](https://github.com/Odnar-Lab/lacuna-notes/releases/latest) herunter, entpacke sie und starte:
+Du brauchst [Python](https://www.python.org/downloads/) ab Version 3.10. Lade die [neueste Version](https://github.com/Odnar-Lab/lacuna-notes/releases/latest) herunter, entpacke sie und **klicke einmal doppelt**:
 
-| System | Start |
-|---|---|
-| Windows | `Lacuna-Notes.pyw` doppelt anklicken |
-| macOS | `start.command` doppelt anklicken |
-| Linux | `sh start.sh` |
+| System | Installieren | Danach |
+|---|---|---|
+| Windows | `Installieren.cmd` | „Lacuna Notes“ im Startmenü und auf dem Desktop |
+| macOS | `Installieren.command` | App in deinem Programme-Ordner und auf dem Schreibtisch |
+| Linux | `sh installieren.sh` | Eintrag im Anwendungsmenü und auf dem Schreibtisch |
+
+Das Programm bleibt im entpackten Ordner, leg ihn also dorthin, wo er bleiben darf. Zum Ausprobieren ohne Verknüpfungen startest du `start.cmd`, `start.command` oder `start.sh`.
 
 Lacuna Notes entsteht unter Windows. macOS und Linux sind noch nicht ausprobiert.
 

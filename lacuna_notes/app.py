@@ -696,9 +696,15 @@ def main(argv=None):
     import argparse
     parser = argparse.ArgumentParser(prog="lacuna-notes", description="Lacuna Notes: Wiki-Notizbuch im eigenen Ordner")
     parser.add_argument("notebook", nargs="?", help="Notizbuch-Ordner")
+    parser.add_argument("--install-shortcuts", action="store_true", help="Verknüpfungen in Startmenü und Desktop anlegen")
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--no-window", action="store_true", help="nur den Server starten und die Adresse ausgeben")
     args = parser.parse_args(argv)
+    if args.install_shortcuts:
+        from . import shortcuts
+        for path in shortcuts.create():
+            print("Angelegt / created:", path)
+        return
     app = App()
     app.start(args.notebook)
     server = make_server(app, args.port)

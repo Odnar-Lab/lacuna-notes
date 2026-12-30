@@ -99,6 +99,18 @@ class Office(unittest.TestCase):
             nb.move_task("Projekt", 2, None, "")
             self.assertEqual(line(), "- [ ] Homepage [g: klein]")
 
+    def test_shortcuts_for_mac_and_linux(self):
+        from unittest import mock
+
+        from lacuna_notes import shortcuts
+        for platform, inside, word in (("linux", "", "Exec="), ("darwin", "Contents/MacOS/LacunaNotes", "-m lacuna_notes")):
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"LACUNA_NOTES_SHORTCUT_DIR": tmp}), \
+                    mock.patch.object(shortcuts.sys, "platform", platform):
+                made = shortcuts.create()
+                self.assertEqual(len(made), 2)
+                for path in made:
+                    self.assertIn(word, (path / inside if inside else path).read_text(encoding="utf-8"))
+
     def test_docx_roundtrip(self):
         self.assertEqual(self.normal(self.roundtrip(office.write_docx, office.read_docx)), self.normal(SAMPLE))
 
