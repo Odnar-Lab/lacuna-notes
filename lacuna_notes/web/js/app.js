@@ -140,7 +140,7 @@
         } else live.restore(sn);
       },
     };
-    for (const m of ['wrap', 'setLineKind', 'toggleTask', 'insertLink', 'insertBlock', 'insertWikiLink', 'insertText', 'attachFiles', 'paint']) {
+    for (const m of ['wrap', 'setLineKind', 'toggleTask', 'insertLink', 'insertBlock', 'insertTable', 'insertWikiLink', 'insertText', 'attachFiles', 'paint']) {
       f[m] = (...a) => target()[m](...a);
     }
     return f;
@@ -347,6 +347,7 @@
       btn('wiki', 'Markierten Text mit einer Seite verknüpfen (Strg+L)', () => palette.open({ mode: 'insert' })),
       dated(btn('calendar', 'Datum einfügen (Strg+J) – erscheint im Kalender', () => insertDate())),
       btn('image', 'Bild oder Datei anhängen', () => fileInput.click()),
+      btn('table', 'Tabelle einfügen', () => (state.settings.view === 'source' ? editor.insertTable() : live.insertTable())),
       btn('minus', 'Trennlinie', () => editor.insertBlock('\n---\n\n')),
       atEnd(btn('comment', 'Kommentar einfügen', () => addComment())),
       fileInput

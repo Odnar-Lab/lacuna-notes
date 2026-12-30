@@ -11,7 +11,6 @@ window.NW = window.NW || {};
     ['tags', 'Tags', 'tag'],
     ['tasks', 'Aufgaben', 'checkSquare'],
   ];
-  const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   class Sidebar {
@@ -52,6 +51,7 @@ window.NW = window.NW || {};
           { label: 'Neue Seite …', icon: 'plus', hint: 'Strg+N', action: () => this.app.newPage() },
           ...(cur ? [{ label: 'Neue Unterseite …', icon: 'plus', action: () => this.app.newPage(cur.id + ':') }] : []),
           { label: 'Neuer Aufgabenordner …', icon: 'folder', action: () => this.newTaskFolder() },
+          ...this.foldItems(),
         ]);
       });
       this.renderTabs();
@@ -198,6 +198,35 @@ window.NW = window.NW || {};
       if (act) act.scrollIntoView({ block: 'nearest' });
     }
 
+    // Im Reiter „Seiten“ alle Unterseiten, im Reiter „Aufgaben“ alle Ordner auf einmal
+    foldItems() {
+      if (this.tab !== 'pages' && this.tab !== 'tasks') return [];
+      return [
+        '-',
+        { label: 'Alle einklappen', icon: 'chevronRight', action: () => this.foldAll(true) },
+        { label: 'Alle ausklappen', icon: 'chevronDown', action: () => this.foldAll(false) },
+      ];
+    }
+
+    foldAll(close) {
+      const set = this.app.expanded;
+      if (this.tab === 'tasks') {
+        // gemerkt wird, was zu ist
+        for (const n of this.taskFolders()) set[close ? 'add' : 'delete']('zu:' + n.id);
+      } else {
+        // gemerkt wird, was offen ist
+        const walk = (nodes) => {
+          for (const n of nodes) {
+            if (n.children.length) set[close ? 'delete' : 'add'](n.id);
+            walk(n.children);
+          }
+        };
+        walk(this.app.state.tree);
+      }
+      this.app.persistExpanded();
+      this.refresh();
+    }
+
     toggle(id) {
       const a = this.app.expanded;
       if (a.has(id)) a.delete(id);
@@ -266,6 +295,7 @@ window.NW = window.NW || {};
         { label: 'Im Dateimanager zeigen', icon: 'folder', action: () => invoke('page:reveal', n.id) },
         '-',
         { label: 'Löschen …', icon: 'trash', danger: true, action: () => app.deletePage(n.id) },
+        ...this.foldItems(),
       ]);
     }
 
@@ -307,7 +337,7 @@ window.NW = window.NW || {};
             'button',
             {
               class: 'cal-day' + (iso === todayIso ? ' today' : '') + (has ? ' has' : '') + (sel === iso ? ' cur' : ''),
-              title: new Intl.DateTimeFormat('de-DE', { dateStyle: 'full' }).format(new Date(y, m - 1, d)),
+              title: new Intl.DateTimeFormat((document.documentElement.lang === 'en' ? 'en-GB' : 'de-DE'), { dateStyle: 'full' }).format(new Date(y, m - 1, d)),
               onclick: () => {
                 this.jDay = iso;
                 this.renderJournal();
@@ -327,7 +357,7 @@ window.NW = window.NW || {};
           'div',
           { class: 'cal-head' },
           h('button', { class: 'icon-btn sb-icon', title: 'Vorheriger Monat', onclick: () => shift(-1) }, iconEl('chevronRight', 15, 'flip')),
-          h('div', { class: 'cal-title' }, `${MONTHS[m - 1]} ${y}`),
+          h('div', { class: 'cal-title' }, new Intl.DateTimeFormat((document.documentElement.lang === 'en' ? 'en-GB' : 'de-DE'), { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1))),
           h('button', { class: 'icon-btn sb-icon', title: 'Nächster Monat', onclick: () => shift(1) }, iconEl('chevronRight', 15))
         ),
         grid,
@@ -335,7 +365,7 @@ window.NW = window.NW || {};
       ];
       if (day) {
         const [yy, mm, dd] = day.iso.split('-').map(Number);
-        const label = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(yy, mm - 1, dd));
+        const label = new Intl.DateTimeFormat((document.documentElement.lang === 'en' ? 'en-GB' : 'de-DE'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(yy, mm - 1, dd));
         const tasks = day.entries.filter((e) => e.kind === 'task');
         const dates = day.entries.filter((e) => e.kind === 'date');
         const input = h('input', {
@@ -406,7 +436,7 @@ window.NW = window.NW || {};
     taskRowEl(t, { showPage = false, refresh } = {}) {
       const todayIso = iso(new Date());
       const redo = refresh || (() => this.refresh());
-      const text = t.text.replace(/\s*(?:\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2}|\[t:\s*[\d.-]+\]|\[g:\s*(?:klein|mittel|groß)\])/g, '').replace(/\s*\[(?:r|wiederholt):[^\]]*\]/i, '').trim();
+      const text = t.text.replace(/\s*(?:\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2}|\[t:\s*[\d.-]+\]|\[g:\s*(?:klein|mittel|groß)\]|\[o:[^\[\]]*\])/g, '').replace(/\s*\[(?:r|wiederholt):[^\]]*\]/i, '').trim();
       const setDue = async (due) => {
         try {
           await invoke('task:setDue', { id: t.id, line: t.line, text: t.text.replace(/\s+$/, ''), due });
@@ -426,7 +456,7 @@ window.NW = window.NW || {};
           inp.focus();
         }
       };
-      const label = t.due ? new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' }).format(new Date(t.due + 'T12:00:00')) : null;
+      const label = t.due ? new Intl.DateTimeFormat((document.documentElement.lang === 'en' ? 'en-GB' : 'de-DE'), { day: 'numeric', month: 'short' }).format(new Date(t.due + 'T12:00:00')) : null;
       const cls = !t.due ? '' : t.due < todayIso ? 'overdue' : t.due === todayIso ? 'today' : '';
       const chip = h(
         'button',
@@ -472,11 +502,12 @@ window.NW = window.NW || {};
           ondragend: () => (this.dragTask = null),
           oncontextmenu: (e) => {
             e.preventDefault();
-            const others = this.taskFolders().filter((n) => n.id !== t.id);
+            const others = this.taskFolders().filter((n) => n.id !== t.id && n.id !== this.folderOf(t));
             NW.contextMenu(e.clientX, e.clientY, [
               { label: 'Verschieben in Ordner:', disabled: true },
               ...others.map((n) => ({ label: n.name, icon: 'folder', action: () => this.moveTask(t, n.id) })),
               { label: 'Neuer Ordner …', icon: 'plus', action: () => this.newTaskFolder(t) },
+              ...(t.folder ? [{ label: 'Aus Ordner nehmen', action: () => this.moveTask(t, '') }] : []),
               '-',
               { label: 'Größe:', disabled: true },
               ...sizes,
@@ -493,7 +524,7 @@ window.NW = window.NW || {};
             e.target.disabled = true;
             try {
               const r = await invoke('page:toggleTask', { id: t.id, line: t.line, text: t.text });
-              if (r && r.recurred) toast('Wiederholt sich – nächster Termin: ' + new Date(r.due + 'T12:00:00').toLocaleDateString('de-DE'), { ms: 3000 });
+              if (r && r.recurred) toast('Wiederholt sich – nächster Termin: ' + new Date(r.due + 'T12:00:00').toLocaleDateString((document.documentElement.lang === 'en' ? 'en-GB' : 'de-DE')), { ms: 3000 });
               await this.app.refreshIndex();
               await this.app.afterExternalWrite(t.id);
             } catch (err) {
@@ -517,13 +548,19 @@ window.NW = window.NW || {};
       return root ? root.children.filter((n) => n.exists) : [];
     }
 
+    // Ordner, unter dem eine Aufgabe steht: ihre eigene Ordnerseite oder der Vermerk [o: …]
+    folderOf(t) {
+      const want = t.folder && ('Aufgaben:' + t.folder).toLowerCase();
+      return this.taskFolders().find((n) => n.id === t.id || n.id.toLowerCase() === want)?.id || null;
+    }
+
     async moveTask(t, target) {
       try {
         await this.app.flushSave();
         await invoke('task:move', { id: t.id, line: t.line, text: t.text, target });
         await this.app.refreshIndex();
         await this.app.afterExternalWrite(t.id);
-        await this.app.afterExternalWrite(target);
+        if (target) await this.app.afterExternalWrite(target);
       } catch (e) {
         toast(e.message, { kind: 'error' });
       }
@@ -601,6 +638,7 @@ window.NW = window.NW || {};
               { label: 'Als Seite öffnen', icon: 'file', action: () => this.app.openPage(id) },
               { label: 'Umbenennen …', icon: 'edit', action: () => this.app.renamePage(id) },
               { label: 'Löschen …', icon: 'trash', danger: true, action: () => this.app.deletePage(id) },
+              ...this.foldItems(),
             ]);
           },
         },
@@ -626,7 +664,7 @@ window.NW = window.NW || {};
           },
         },
         head,
-        closed ? null : list.map((t) => this.taskRowEl(t)),
+        closed ? null : list.map((t) => this.taskRowEl(t, { showPage: t.id !== id })),
         closed ? null : input
       );
       return box;
@@ -649,9 +687,8 @@ window.NW = window.NW || {};
       };
       const rows = [];
       const folders = this.taskFolders();
-      const inFolder = new Set(folders.map((n) => n.id));
-      const folderEls = folders.map((n) => this.folderEl(n, tasks.filter((t) => t.id === n.id)));
-      tasks = tasks.filter((t) => !inFolder.has(t.id));
+      const folderEls = folders.map((n) => this.folderEl(n, tasks.filter((t) => this.folderOf(t) === n.id)));
+      tasks = tasks.filter((t) => !this.folderOf(t));
       if (mode === 'page') {
         const groups = new Map();
         for (const t of tasks) {

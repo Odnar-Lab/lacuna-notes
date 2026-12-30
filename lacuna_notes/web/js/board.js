@@ -195,7 +195,7 @@ window.NW = window.NW || {};
     }
 
     /* ---------- Aufgaben: die Notiz ist das Original, die Karte zeigt sie nur ---------- */
-    const DUE = /\s*(?:\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2}|\[t:\s*[\d.-]+\]|\[g:\s*(?:klein|mittel|groß)\])/g;
+    const DUE = /\s*(?:\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2}|\[t:\s*[\d.-]+\]|\[g:\s*(?:klein|mittel|groß)\]|\[o:[^\[\]]*\])/g;
     const core = (text) => text.replace(DUE, '').trim();
     const german = (iso) => iso.split('-').reverse().join('.');
     const pageName = (id) => {
@@ -277,8 +277,8 @@ window.NW = window.NW || {};
           'div',
           { class: 'board-sum' },
           h('strong', null, 'Σ ' + span(total)),
-          longest[1] < total[1] ? h('span', null, ` · längster Weg ${span(longest)}`) : null,
-          unsized ? h('span', null, ` · ${unsized} ohne Größe`) : null
+          longest[1] < total[1] ? h('span', null, ` · ${document.documentElement.lang === 'en' ? 'longest path' : 'längster Weg'} ${span(longest)}`) : null,
+          unsized ? h('span', null, ` · ${unsized} ${document.documentElement.lang === 'en' ? 'without size' : 'ohne Größe'}`) : null
         );
         badge.style.left = end.x + 'px';
         badge.style.top = end.y + heightOf(end) + 6 + 'px';
@@ -425,7 +425,7 @@ window.NW = window.NW || {};
           );
           if (t.id === group) return row;
           group = t.id;
-          return [h('strong', { class: 'board-group' }, t.id.startsWith('Aufgaben:') ? '📁 ' + t.id.slice(9) : pageName(t.id)), row];
+          return [h('strong', { class: 'board-group' }, t.folder ? '📁 ' + t.folder : t.id.startsWith('Aufgaben:') ? '📁 ' + t.id.slice(9) : pageName(t.id)), row];
         })
       );
       await NW.modal({ title: 'Aufgabe holen', body: list, buttons: [{ label: 'Fertig', kind: 'primary', value: 'ok' }] });
@@ -517,7 +517,7 @@ window.NW = window.NW || {};
                     save();
                   },
                 },
-                c.alone ? 'ohne Karten' : 'mit Karten'
+                document.documentElement.lang === 'en' ? (c.alone ? 'without cards' : 'with cards') : (c.alone ? 'ohne Karten' : 'mit Karten')
               )
             : null,
           link ? tool('Seite öffnen', '↗', () => follow(link[1])) : null,

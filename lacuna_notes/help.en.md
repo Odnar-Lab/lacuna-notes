@@ -6,7 +6,7 @@ Lacuna Notes is a wiki notebook: linked pages, a calendar, tasks and a simple bo
 
 ## Starting
 
-You need Python 3.10 or newer. On Windows double-click `Lacuna-Notes.pyw`, elsewhere run `python -m lacuna_notes`. The window opens in Edge or Chrome without an address bar, otherwise in your default browser. The program ends by itself about ten minutes after you close the window.
+You need Python 3.10 or newer. On Windows double-click `Lacuna-Notes.pyw`, on macOS `start.command`, on Linux run `start.sh`. `python3 -m lacuna_notes` works everywhere. It opens in Chrome or Chromium as a window without an address bar, otherwise in your default browser. The program ends by itself about ten minutes after you close the window.
 
 On first start the notebook `Documents/Lacuna Notes` is created.
 
@@ -23,6 +23,7 @@ On first start the notebook `Documents/Lacuna Notes` is created.
 Click into the text and type. Saving is automatic. You can pick a function first and then type, or select text and then pick the function.
 
 - **Bold, italic, strikethrough, headings, lists** are in the toolbar.
+- **Tables:** grid symbol in the toolbar. Click a cell and type. `Tab` next cell, `Enter` next row; `Enter` on an empty last row leaves the table.
 - **Empty lines:** press `Enter` in an empty line. Backspace removes them again.
 - **Colours:** select text, then pick the text colour or marker next to *H3*.
 - **Comment:** click the spot and press the speech bubble on the right. The comment appears at the end of the page. To delete it remove that line and the number in the text.
@@ -32,6 +33,7 @@ Click into the text and type. Saving is automatic. You can pick a function first
 
 - **New:** the *New page* button or `Ctrl+N`. Right-click a page to add a subpage.
 - **Open:** `Ctrl+P` and type the name.
+- **Collapse or expand all:** right-click in the left sidebar. This works for pages and task folders.
 - **Rename and move:** right-click or `F2`. Links follow.
 - **Templates:** pages below *Vorlagen* are patterns. *New page from template* (`Ctrl+Shift+T`) makes a copy.
 - **Quick note:** in the menu “⋯”. Entries go to the inbox at the bottom left, to be filed later.
@@ -51,7 +53,7 @@ Write `#word` in the text. All tags are listed in the *Tags* tab; click one to s
 - **New:** the *Task* button or `Ctrl+Space`. If you select only part of a line, that text becomes a task of its own below.
 - **Tick off:** click the box.
 - **Folders:** in the *Tasks* tab press *New folder* and type tasks below it. Click the folder name to collapse it; right-click to open it as a page.
-- **Move:** drag a task onto a folder, or right-click and pick one. It leaves its previous page.
+- **Move:** drag a task onto a folder, or right-click and pick one. It stays on its page and also shows in the folder (note `[o: folder]`). *Remove from folder* is in the right-click menu. Tasks created inside a folder move.
 - **Size:** *+ Size* or right-click: klein = small (1–2 h), mittel = medium (4 h), groß = large (8–16 h).
 - **Date:** *+ Date* or the calendar button (`Ctrl+J`): today, tomorrow, in one week or a day from the calendar.
 
@@ -65,6 +67,7 @@ The file contains:
 | `[t: 2026-12-24]` | calendar date |
 | `[r: 2w]` | repeats (`1d`, `2w`, `1m`, `1y`) |
 | `[g: klein]`, `[g: mittel]`, `[g: groß]` | size |
+| `[o: folder]` | shown in that task folder |
 
 Keywords of the file format are German.
 

@@ -24,6 +24,7 @@ window.NW = window.NW || {};
     comment: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     textColor: '<path d="M6 16l6-13 6 13"/><line x1="8.5" y1="11" x2="15.5" y2="11"/><line x1="4" y1="21" x2="20" y2="21" stroke="#e05252" stroke-width="3"/>',
     marker: '<path d="M9 11l-4 4v3h3l4-4"/><path d="M9 11l6-7 5 5-7 6z"/><line x1="4" y1="21" x2="20" y2="21" stroke="#f2d024" stroke-width="3"/>',
+    table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/>',
     minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
     columns: '<path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7m0-18H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7m0-18v18"/>',

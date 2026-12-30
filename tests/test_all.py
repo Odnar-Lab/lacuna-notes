@@ -85,6 +85,20 @@ class Office(unittest.TestCase):
         # Kopfzeilen von Tabellen werden im Dokument fett gesetzt
         return canon(text).replace("**A**", "A").replace("**B**", "B")
 
+    def test_task_stays_on_page_when_filed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nb = Notebook(Path(tmp))
+            nb.write_page("Projekt", "# Projekt\n\n- [ ] Homepage [g: klein]\n")
+            nb.scan()
+            nb.move_task("Projekt", 2, None, "Aufgaben:Web")
+            line = lambda: nb._disk("Projekt")[0].split("\n")[2]
+            self.assertEqual(line(), "- [ ] Homepage [g: klein] [o: Web]")
+            self.assertEqual([(t["id"], t["folder"]) for t in nb.tasks()], [("Projekt", "Web")])
+            nb.move_page("Aufgaben:Web", "Aufgaben:Netz")
+            self.assertEqual(line(), "- [ ] Homepage [g: klein] [o: Netz]")
+            nb.move_task("Projekt", 2, None, "")
+            self.assertEqual(line(), "- [ ] Homepage [g: klein]")
+
     def test_docx_roundtrip(self):
         self.assertEqual(self.normal(self.roundtrip(office.write_docx, office.read_docx)), self.normal(SAMPLE))
 
@@ -409,10 +423,10 @@ class Hardening(unittest.TestCase):
         with self.assertRaises(Fail):
             self.nb.set_task_size("Seite", 0, "b [g: groß] [d: 2027-01-05]", "riesig")
 
-    def test_task_moves_to_a_folder(self):
-        self.nb.create_page("Seite", "- [x] a [d: 2027-01-05]\n  - Notiz\n- [ ] b\n")
-        self.nb.move_task("Seite", 0, "a [d: 2027-01-05]", "Aufgaben:Umbau")
-        self.assertEqual(self.nb.read_page("Seite")["content"], "- [ ] b\n")
+    def test_task_from_a_folder_moves_to_another(self):
+        self.nb.create_page("Aufgaben:Alt", "- [x] a [d: 2027-01-05]\n  - Notiz\n- [ ] b\n")
+        self.nb.move_task("Aufgaben:Alt", 0, "a [d: 2027-01-05]", "Aufgaben:Umbau")
+        self.assertEqual(self.nb.read_page("Aufgaben:Alt")["content"], "- [ ] b\n")
         self.assertIn("- [x] a [d: 2027-01-05]\n  - Notiz\n", self.nb.read_page("Aufgaben:Umbau")["content"])
 
     def test_only_web_and_mail_addresses_are_opened(self):
@@ -424,6 +438,26 @@ class Hardening(unittest.TestCase):
                 with self.assertRaises(Fail):
                     A.App.c_open_external(None, bad)
         opened.assert_called_once_with("https://example.org/a?b=1")
+
+    def test_trash_and_browser_on_mac_and_linux(self):
+        from unittest import mock
+
+        from lacuna_notes import app as A
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".Trash" / "nb").mkdir(parents=True)
+            (home / "nb").mkdir()
+            with mock.patch.object(A.sys, "platform", "darwin"), mock.patch.object(A.Path, "home", return_value=home):
+                A.recycle(home / "nb")
+            self.assertFalse((home / "nb").exists())
+            self.assertEqual(len(list((home / ".Trash").iterdir())), 2)
+        with mock.patch.object(A.sys, "platform", "linux"), mock.patch.object(A.os, "name", "posix"), \
+                mock.patch.object(A.shutil, "which", return_value="/usr/bin/gio"), mock.patch.object(A.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            A.recycle("/x/nb")
+            self.assertEqual(run.call_args[0][0], ["/usr/bin/gio", "trash", "--", "/x/nb"])
+            run.return_value.returncode = 1
+            self.assertRaises(A.Fail, A.recycle, "/x/nb")
 
     def test_hostile_board_files_are_cleaned(self):
         from lacuna_notes.app import clean_board

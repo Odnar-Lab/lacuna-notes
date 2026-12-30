@@ -1,0 +1,6 @@
+*.sh text eol=lf
+*.command text eol=lf
+
+# Sprachstatistik auf GitHub: fremde Bibliotheken und Handbuch zählen nicht mit
+lacuna_notes/web/vendor/** linguist-vendored
+docs/** linguist-documentation

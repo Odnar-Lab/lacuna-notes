@@ -377,6 +377,8 @@ class Notebook:
             atomic_write(self.page_path(i), text)
         self.scan()
         self._resolver = None
+        if P.parent_of(old) == "Aufgaben" and P.parent_of(new) == "Aufgaben":
+            self._rename_folder_marks(P.leaf_of(old), P.leaf_of(new))
         return {"moved": [list(x) for x in mapping.items()], "rewritten": [i for i, _ in rewrites]}
 
     # ------------------------------------------------------------ Versionsverlauf
@@ -492,6 +494,17 @@ class Notebook:
         return {"id": r["id"], "created": r["created"]}
 
     # ------------------------------------------------------------ Papierkorb und Anhänge
+
+    def _rename_folder_marks(self, old, new):
+        for i in list(self.pages):
+            if not any(P.key(t["folder"] or "") == P.key(old) for t in self.pages[i]["tasks"]):
+                continue
+            disk = self._disk(i)
+            lines = disk[0].split("\n")
+            for t in self.pages[i]["tasks"]:
+                if P.key(t["folder"] or "") == P.key(old):
+                    lines[t["line"]] = P.FOLDER.sub(lambda x: f"[o: {new}]", lines[t["line"]])
+            self.write_page(i, "\n".join(lines), sha(disk[0]))
 
     def delete_page(self, i, with_children=False):
         i = self.find(i) or i
@@ -727,7 +740,7 @@ class Notebook:
         return sorted(out.values(), key=lambda e: (-e["count"], natural(e["tag"])))
 
     def tasks(self, include_done=False):
-        out = [{"id": p["id"], "name": p["name"], **{k: t[k] for k in ("line", "text", "done", "due", "recur")}}
+        out = [{"id": p["id"], "name": p["name"], **{k: t[k] for k in ("line", "text", "done", "due", "recur", "folder")}}
                for p in self.pages.values() for t in p["tasks"] if include_done or not t["done"]]
         return sorted(out, key=lambda t: (t["done"], t["due"] is None, t["due"] or "", natural(t["id"]), t["line"]))
 
@@ -742,11 +755,27 @@ class Notebook:
         return lines, m, sha(disk[0])
 
     def move_task(self, i, line, expect, target):
-        """Aufgabe samt eingerückten Unterzeilen auf eine andere Seite verschieben."""
-        lines, _, base = self._task_line(i, line, expect)
+        """Aufgabe in einen Ordner einsortieren; ohne Ziel wird sie wieder herausgenommen.
+
+        Steht sie auf einer gewöhnlichen Seite, bleibt sie dort und bekommt nur den Vermerk [o: Ordner].
+        Aufgaben, die in einem Ordner angelegt wurden, ziehen samt eingerückten Unterzeilen um.
+        """
+        lines, m, base = self._task_line(i, line, expect)
+        bare = re.sub(r"[ \t]*" + P.FOLDER.pattern, "", lines[line]).rstrip()
+        if not target:
+            lines[line] = bare
+            return self.write_page(i, "\n".join(lines), base)
+        own = P.key(i).startswith("aufgaben:")
+        name = P.leaf_of(P.sanitize_id(target))
+        if not own and ("[" in name or "]" in name):
+            raise Fail("Der Ordnername darf keine eckigen Klammern enthalten.")
         made = self.create_page(target)["id"]
+        if not own:
+            lines[line] = f"{bare} [o: {P.leaf_of(made)}]"
+            return self.write_page(i, "\n".join(lines), base)
         if made == (self.find(i) or i):
             return {"ok": True}
+        lines[line] = bare
         width = lambda s: len(s) - len(s.lstrip())
         end = line + 1
         while end < len(lines) and lines[end].strip() and width(lines[end]) > width(lines[line]):
@@ -783,10 +812,10 @@ class Notebook:
         """Wortlaut ändern; ein gesetztes Datum bleibt erhalten."""
         lines, m, base = self._task_line(i, line, expect)
         mark = P.MARK.pattern
-        clean = re.sub(r"\s+", " ", P.SIZE.sub("", re.sub(mark, "", str(text or "")))).strip()
+        clean = re.sub(r"\s+", " ", P.FOLDER.sub("", P.SIZE.sub("", re.sub(mark, "", str(text or ""))))).strip()
         if not clean:
             raise Fail("Leerer Aufgabentext")
-        lines[line] = lines[line][:m.start(3)] + " ".join([clean, *[x.group(0) for x in P.SIZE.finditer(m[3])], *re.findall(mark, m[3])])
+        lines[line] = lines[line][:m.start(3)] + " ".join([clean, *[x.group(0) for x in P.SIZE.finditer(m[3])], *[x.group(0) for x in P.FOLDER.finditer(m[3])], *re.findall(mark, m[3])])
         return self.write_page(i, "\n".join(lines), base)
 
     def set_task_size(self, i, line, expect, size):
@@ -819,7 +848,7 @@ class Notebook:
                             for d in p["dates"] if d["iso"] == iso and not any(t["line"] == d["line"] for t in p["tasks"])]
             for t in p["tasks"]:
                 if t["due"] == iso:
-                    text = P.SIZE.sub("", P.MARK.sub("", t["text"])).strip()
+                    text = P.FOLDER.sub("", P.SIZE.sub("", P.MARK.sub("", t["text"]))).strip()
                     entries.append({"kind": "task", "id": p["id"], "name": p["name"], "line": t["line"], "text": text,
                                     "done": t["done"], "rawText": t["text"], "onDayPage": on_day})
         entries.sort(key=lambda e: (natural(e["id"]), e["line"]))

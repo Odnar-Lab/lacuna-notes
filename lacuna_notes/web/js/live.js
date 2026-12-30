@@ -31,6 +31,10 @@ window.NW = window.NW || {};
   };
   const isCommentOnly = (body) => /^\s*(<!--[\s\S]*?-->\s*)+$/.test(body);
 
+  // Tabellen: Zeilen ↔ Zellen. „\|“ ist ein senkrechter Strich im Zellentext.
+  const splitRow = (line) => line.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+  const escCell = (c) => c.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
+
   class Live {
     constructor(opts) {
       this.opts = opts; // { container, pane, ctx(), onChange, onCursor, onAttach, getPages, linkTextFor }
@@ -143,6 +147,7 @@ window.NW = window.NW || {};
       }
       this.commit();
       if (!this.blocks.includes(block)) return;
+      if (kindOf(trimEnd(block.raw)) === 'table') return this.activateGrid(block, caret);
       const body = trimEnd(block.raw);
       const tail = block.raw.slice(body.length);
       const el = block.el;
@@ -180,6 +185,7 @@ window.NW = window.NW || {};
     focusCaret(caret) {
       const a = this.active;
       if (!a) return;
+      if (a.grid) return a.grid.focus(caret);
       a.ta.focus({ preventScroll: true });
       const n = a.ta.value.length;
       const pos = caret === 'start' ? 0 : caret === 'end' || caret == null ? n : Math.max(0, Math.min(n, caret));
@@ -200,6 +206,236 @@ window.NW = window.NW || {};
     grow(ta) {
       ta.style.height = 'auto';
       ta.style.height = ta.scrollHeight + 'px';
+    }
+
+    // Eine Tabelle wird als Raster bearbeitet. Das versteckte Textfeld hält das Markdown, damit
+    // Speichern, Übernehmen und die Werkzeugleiste wie bei jedem anderen Absatz arbeiten.
+    activateGrid(block, caret) {
+      const body = trimEnd(block.raw);
+      const tail = block.raw.slice(body.length);
+      const el = block.el;
+      const o = this.opts;
+      const lines = body.split('\n').filter((l) => l.trim());
+      const seps = splitRow(lines[1] || '');
+      const rows = [lines[0], ...lines.slice(2)].map(splitRow);
+      let cols = Math.max(1, ...rows.map((r) => r.length));
+      for (const r of rows) while (r.length < cols) r.push('');
+      while (seps.length < cols) seps.push('---');
+      const ta = h('textarea', { class: 'blk-edit', hidden: true });
+      ta.value = body;
+      const table = h('table', { class: 'grid-edit' });
+      const cur = { row: 0, col: 0 };
+      let starts = [];
+
+      const markdown = () => {
+        let out = '';
+        starts = [];
+        const line = (cells, r) => {
+          let l = '|';
+          starts[r] = cells.map((c) => {
+            l += ' ';
+            const at = out.length + l.length;
+            l += escCell(c) + ' |';
+            return at;
+          });
+          out += l + '\n';
+        };
+        line(rows[0], 0);
+        out += '| ' + seps.slice(0, cols).join(' | ') + ' |\n';
+        rows.slice(1).forEach((r, i) => line(r, i + 1));
+        return out.slice(0, -1);
+      };
+      // Cursor der Zelle ins Markdown spiegeln: Datum, Kommentar und Links landen an der richtigen Stelle
+      const mirror = (cell) => {
+        if (!starts.length) markdown();
+        const at = (n) => starts[cur.row][cur.col] + escCell(cell.value.slice(0, n)).length;
+        ta.setSelectionRange(at(cell.selectionStart), at(cell.selectionEnd));
+      };
+      const changed = () => {
+        ta.value = markdown();
+        o.onChange && o.onChange();
+      };
+      const cellAt = (r, c) => table.rows[r].cells[c].firstChild;
+      const grow = (cell) => this.grow(cell);
+      const go = (r, c, pos = 'end') => {
+        const cell = cellAt(Math.max(0, Math.min(r, rows.length - 1)), Math.max(0, Math.min(c, cols - 1)));
+        cell.focus();
+        const n = pos === 'start' ? 0 : cell.value.length;
+        cell.setSelectionRange(pos === 'all' ? 0 : n, n);
+      };
+      const addRow = (at) => {
+        rows.splice(at, 0, Array(cols).fill(''));
+        draw();
+        changed();
+      };
+      const after = () => {
+        this.commit();
+        const i = this.blocks.indexOf(block) >= 0 ? this.blocks.indexOf(block) : idx;
+        this.insertAt(i + 1, '', 'start');
+      };
+      let idx = this.blocks.indexOf(block);
+
+      const onKey = (e, cell) => {
+        const a = this.active;
+        if (!a || e.isComposing || (a.editor && a.editor.ac)) return;
+        const stop = () => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        };
+        const { row, col } = cur;
+        const first = cell.selectionStart === 0 && cell.selectionEnd === 0;
+        const last = cell.selectionStart === cell.value.length;
+        if (e.key === 'Escape') {
+          stop();
+          this.commit();
+        } else if (e.key === 'Tab') {
+          stop();
+          const n = row * cols + col + (e.shiftKey ? -1 : 1);
+          if (n >= rows.length * cols) addRow(rows.length);
+          if (n >= 0) go(Math.floor(n / cols), n % cols, 'all');
+        } else if (e.key === 'Enter') {
+          stop();
+          if (row === rows.length - 1 && row > 0 && rows[row].every((c) => !c)) {
+            // Enter in einer leeren letzten Zeile beendet die Tabelle
+            rows.pop();
+            changed();
+            after();
+          } else {
+            if (row === rows.length - 1) addRow(rows.length);
+            go(row + 1, col);
+          }
+        } else if (e.key === 'ArrowUp' && !e.shiftKey && first) {
+          stop();
+          if (row > 0) go(row - 1, col);
+          else if (idx > 0) this.activate(this.blocks[idx - 1], 'end');
+        } else if (e.key === 'ArrowDown' && !e.shiftKey && last) {
+          stop();
+          if (row < rows.length - 1) go(row + 1, col);
+          else if (idx < this.blocks.length - 1) this.activate(this.blocks[idx + 1], 'start');
+        }
+      };
+
+      const makeCell = (r, c) => {
+        const cell = h('textarea', { class: 'grid-cell', rows: '1', spellcheck: 'true' });
+        cell.value = rows[r][c];
+        let editor = null;
+        cell.addEventListener('focus', () => {
+          cur.row = r;
+          cur.col = c;
+          if (this.active && this.active.ta === ta && editor) this.active.editor = editor;
+          mirror(cell);
+        });
+        cell.addEventListener('keydown', (e) => onKey(e, cell));
+        cell.addEventListener('input', () => {
+          if (/[\r\n]/.test(cell.value)) cell.value = cell.value.replace(/[\r\n]+/g, ' ');
+          rows[r][c] = cell.value;
+          grow(cell);
+          changed();
+          mirror(cell);
+        });
+        cell.addEventListener('keyup', () => mirror(cell));
+        cell.addEventListener('mouseup', () => mirror(cell));
+        cell.addEventListener('select', () => mirror(cell));
+        editor = new NW.Editor(cell, {
+          onChange: () => {},
+          onCursor: () => {},
+          onScroll: () => {},
+          onAttach: o.onAttach,
+          getPages: o.getPages,
+          linkTextFor: o.linkTextFor,
+        });
+        cell.editor = editor;
+        return cell;
+      };
+
+      const draw = () => {
+        table.replaceChildren(...rows.map((r, i) => h('tr', null, r.map((_, c) => h(i ? 'td' : 'th', null, makeCell(i, c))))));
+        for (const cell of table.querySelectorAll('textarea')) grow(cell);
+      };
+
+      const tool = (label, fn) =>
+        h('button', {
+          class: 'btn small',
+          type: 'button',
+          onmousedown: (e) => e.preventDefault(), // der Cursor bleibt in seiner Zelle
+          onclick: (e) => {
+            e.stopPropagation();
+            fn();
+          },
+        }, label);
+      const bar = h(
+        'div',
+        { class: 'grid-tools' },
+        tool('+ Zeile', () => {
+          const { row, col } = cur;
+          addRow(row + 1);
+          go(row + 1, col);
+        }),
+        tool('+ Spalte', () => {
+          const { row, col } = cur;
+          rows.forEach((r) => r.splice(col + 1, 0, ''));
+          seps.splice(col + 1, 0, '---');
+          cols++;
+          draw();
+          changed();
+          go(row, col + 1);
+        }),
+        tool('Zeile löschen', () => {
+          const { row, col } = cur;
+          if (rows.length === 1) return;
+          rows.splice(row, 1);
+          draw();
+          changed();
+          go(row, col);
+        }),
+        tool('Spalte löschen', () => {
+          const { row, col } = cur;
+          if (cols === 1) return;
+          rows.forEach((r) => r.splice(col, 1));
+          seps.splice(col, 1);
+          cols--;
+          draw();
+          changed();
+          go(row, col);
+        }),
+        tool('Tabelle löschen', () => {
+          ta.value = '';
+          this.commit();
+          o.onChange && o.onChange();
+        })
+      );
+
+      block.html = el.innerHTML;
+      this.active = { block, ta, editor: null, tail, body };
+      this.keepScroll(el, () => {
+        el.className = 'blk editing';
+        el.replaceChildren(h('div', { class: 'table-wrap' }, table), bar, ta);
+        draw();
+      });
+      this.active.grid = {
+        focus: (at) => {
+          if (at && typeof at === 'object') go(at.row, at.col, at.pos || 'end');
+          else if (at === 'start') go(0, 0);
+          else go(rows.length - 1, cols - 1);
+          const cell = cellAt(cur.row, cur.col);
+          this.active.editor = cell.editor;
+        },
+      };
+      this.active.grid.focus(caret);
+    }
+
+    // Neue Tabelle aus der Werkzeugleiste: gleich im Raster öffnen, erste Überschrift markiert
+    insertTable() {
+      const editor = this.ensureActive();
+      if (this.active.grid) return;
+      editor.insertTable();
+      const at = this.offset();
+      this.commit();
+      let n = this.lead.length;
+      for (const b of this.blocks) {
+        n += b.raw.length;
+        if (at < n) return this.activate(b, { row: 0, col: 0, pos: 'all' });
+      }
     }
 
     // Aktiven Block übernehmen und neu rendern. Gibt den (ersten) Nachfolger-Block zurück.
@@ -342,7 +578,8 @@ window.NW = window.NW || {};
       if (blkEl.classList.contains('editing')) return;
       const block = this.blocks.find((b) => b.el === blkEl);
       if (!block) return;
-      this.activate(block, this.caretFromPoint(blkEl, block, e.clientX, e.clientY));
+      const td = e.target.closest('td, th');
+      this.activate(block, td && block.type === 'table' ? { row: td.parentElement.rowIndex, col: td.cellIndex } : this.caretFromPoint(blkEl, block, e.clientX, e.clientY));
     }
 
     caretFromPoint(blkEl, block, x, y) {
@@ -416,7 +653,8 @@ window.NW = window.NW || {};
         const lineStart = ta.value.lastIndexOf('\n', pos - 1) + 1;
         const lineEnd = ta.value.indexOf('\n', pos) === -1 ? ta.value.length : ta.value.indexOf('\n', pos);
         const emptyLine = !ta.value.slice(lineStart, lineEnd).trim();
-        const splittable = kind === 'paragraph' || kind === 'text' || kind === 'heading' || ((kind === 'list' || kind === 'blockquote') && emptyLine);
+        const tableRow = ta.value.slice(lineStart, lineEnd).trimStart().startsWith('|'); // Zeilen gehören direkt untereinander
+        const splittable = !tableRow && (kind === 'paragraph' || kind === 'text' || kind === 'heading' || ((kind === 'list' || kind === 'blockquote' || kind === 'table') && emptyLine));
         if (splittable && !(kind === 'code')) {
           e.preventDefault();
           const before = trimEnd(ta.value.slice(0, pos));

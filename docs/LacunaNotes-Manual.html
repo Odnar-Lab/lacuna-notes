@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lacuna Notes – Manual</title><link rel="icon" href="logo.png">
+<style>
+  @page { size: A4; margin: 22mm 20mm 22mm 25mm; }
+  :root { --acc: #0a9d63; --line: #dfe3e8; --soft: #f4f6f8; --warn: #fff6e5; --warnb: #e0a43a; --bad: #fdeeee; --badb: #d9534f; --ok: #e9f8f1; }
+  * { box-sizing: border-box; }
+  body { font: 11pt/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: #1f2329; max-width: 880px; margin: 0 auto; padding: 24px 28px 80px; }
+  h1 { font-size: 22pt; margin: 2.2em 0 .5em; padding-bottom: .2em; border-bottom: 3px solid var(--acc); page-break-before: always; }
+  h1.first, h1.nobreak { page-break-before: avoid; }
+  h2 { font-size: 15pt; margin: 1.8em 0 .4em; }
+  h3 { font-size: 12pt; margin: 1.4em 0 .3em; }
+  p, li { orphans: 3; widows: 3; }
+  a { color: #0b6bcb; }
+  code, kbd { font: 10pt/1.3 Consolas, "Cascadia Mono", monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  kbd { border-bottom-width: 2px; }
+  pre { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; overflow: auto; font: 10pt/1.4 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: .8em 0 1.2em; font-size: 10pt; }
+  th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  tr { page-break-inside: avoid; }
+  figure { margin: 1.2em 0 1.6em; page-break-inside: avoid; }
+  figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  figure.tall img { width: 78%; display: block; margin: 0 auto; }
+  .platzhalter { border: 2px dashed #b8841c; background: #fff8e6; color: #7a5410; border-radius: 10px; padding: 1.2em; margin: 1em 0 1.4em; text-align: center; font-size: 10pt; page-break-inside: avoid; }
+  figcaption { font-size: 9.5pt; color: #5b636e; margin-top: .4em; text-align: center; }
+  .box { border-left: 5px solid var(--acc); background: var(--ok); padding: 8px 14px; border-radius: 6px; margin: 1em 0; page-break-inside: avoid; }
+  .box.warn { border-color: var(--warnb); background: var(--warn); }
+  .box.bad { border-color: var(--badb); background: var(--bad); }
+  .box b:first-child { display: block; margin-bottom: 2px; }
+  .cover { text-align: center; padding: 40px 0 40px; }
+  .cover h1 { border: 0; font-size: 34pt; page-break-before: avoid; margin: 0; }
+  .cover h1.logo { margin: 0 0 28px; }
+  .cover h1.logo img { width: 100%; display: block; border-radius: 18px; }
+  .cover p { font-size: 14pt; color: #4b535d; }
+  .toc { columns: 2; column-gap: 40px; font-size: 10.5pt; }
+  .toc ol { margin: 0; padding-left: 1.3em; }
+  .toc li { margin: .15em 0; break-inside: avoid; }
+  ol.steps > li { margin: .5em 0; }
+  svg.ic { width: 1.1em; height: 1.1em; fill: none; stroke: #0a8f55; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; margin-right: .2em; }
+  .small { font-size: 9.5pt; color: #5b636e; }
+  @media print { body { padding: 0; max-width: none; } a { color: inherit; text-decoration: none; } }
+  .cover h1.logo img { width: 190px; margin: 0 auto; border-radius: 42px; }
+  .cover h1.title { border: 0; }
+  figure.tall img { width: 42%; }
+</style>
+</head><body>
+<div class="cover">
+  <h1 class="first logo"><img src="logo.png" alt="Lacuna Notes"></h1>
+  <h1 class="nobreak title">Lacuna Notes</h1>
+  <p><b>The hands-on manual</b></p>
+  <p>Pages, tasks, calendar and board<br>for Windows, macOS and Linux</p>
+  <p class="small">Version 2.0.1 · December 2026</p>
+</div>
+
+<h2 class="nobreak">Contents</h2>
+<div class="toc"><ol>
+  <li><a href="#k1">What is this about?</a></li>
+  <li><a href="#k2">Install and start</a></li>
+  <li><a href="#k3">The window: what is where?</a></li>
+  <li><a href="#k4">Your first page</a></li>
+  <li><a href="#k5">Writing and formatting</a></li>
+  <li><a href="#k6">Connecting pages</a></li>
+  <li><a href="#k7">Keeping order</a></li>
+  <li><a href="#k8">Tasks</a></li>
+  <li><a href="#k9">The calendar</a></li>
+  <li><a href="#k10">The board</a></li>
+  <li><a href="#k11">Finding things again</a></li>
+  <li><a href="#k12">Templates and quick notes</a></li>
+  <li><a href="#k13">Nothing gets lost</a></li>
+  <li><a href="#k14">Notebooks and several computers</a></li>
+  <li><a href="#k15">Moving in and out: import and export</a></li>
+  <li><a href="#k16">Settings</a></li>
+  <li><a href="#k17">Safety and your data</a></li>
+  <li><a href="#k18">When something is stuck</a></li>
+  <li><a href="#k19">For reference</a></li>
+</ol></div>
+
+<div class="box"><b>How to read this manual</b>
+Chapters 2 to 4 get you up and running. From chapter 5 on you keep building one example: you plan a garden. Best read it with the program open and try everything right away. There is little you can break, because Lacuna Notes keeps older versions.</div>
+
+<h1 id="k1">1 What is this about?</h1>
+<p>You probably know this: one idea is on a scrap of paper, the shopping list is in your phone, the appointment is in your head and a file called “plan_new_final2.docx” is somewhere on your disk. Lacuna Notes gathers it in one place. You write <b>pages</b>, connect them, tick off <b>tasks</b>, see dates in the <b>calendar</b> and push cards around on the <b>board</b> until the plan holds.</p>
+<p>Everything you write is an ordinary text file in a folder on your own computer. There is no account, no sign-up and no cloud that anything wanders into unless you want it to. If you deleted Lacuna Notes tomorrow, your notes would still be there and open in any editor. The program only goes online when you check for updates or click a web link.</p>
+<table>
+  <tr><th style="width:22%">Word</th><th>Meaning</th></tr>
+  <tr><td>Notebook</td><td>A folder with your pages, tasks and boards.</td></tr>
+  <tr><td>Page</td><td>A note. It can have subpages.</td></tr>
+  <tr><td>Link</td><td>A clickable connection from one page to another.</td></tr>
+  <tr><td>Tag</td><td>A keyword in the text, such as <code>#garden</code>.</td></tr>
+  <tr><td>Task</td><td>A line with a box to tick.</td></tr>
+  <tr><td>Markdown</td><td>The plain notation inside the files: <code>**bold**</code> becomes <b>bold</b>. You need not learn it, the buttons do it for you.</td></tr>
+</table>
+
+<h1 id="k2">2 Install and start</h1>
+<p>There is no installation in the usual sense. You need two things: <b>Python</b> (3.10 or newer), a free helper program, and the Lacuna Notes folder.</p>
+<h2>Getting Python (Windows)</h2>
+<p>If you already have Python, skip this. If not, don't worry: you don't have to type anything.</p>
+<ol class="steps">
+  <li>Open <a href="https://www.python.org/downloads/">python.org/downloads</a>. Do <b>not</b> click the big yellow button but the link <i>Python 3.x.x</i> in the line below it.</li>
+  <li>Open the downloaded file <code>python-3.x.x-amd64.exe</code> with a double click.</li>
+  <li>In the first window tick <b>“Add python.exe to PATH”</b> at the bottom. Only then click <i>Install Now</i>. The box is small and important: without it Windows cannot find Python.</li>
+</ol>
+<figure><img src="manual/win-03-python-download.png" alt="Download page of python.org"><figcaption>The link below the yellow button.</figcaption></figure>
+<figure class="tall"><img src="manual/win-04-add-to-path.png" alt="Python setup window"><figcaption>Tick the box first, then install.</figcaption></figure>
+<p>On macOS get Python from python.org as well. Most Linux systems already have it.</p>
+<h2>Getting Lacuna Notes</h2>
+<ol class="steps">
+  <li>Open the <a href="https://github.com/Odnar-Lab/lacuna-notes/releases/latest">download page</a> and click <code>Source code (zip)</code> under “Assets”.</li>
+  <li>Unpack the ZIP file. On Windows: right click, <i>Extract All</i>. A double click only shows a preview from which the program does not run properly.</li>
+  <li>Put the unpacked folder somewhere it can stay.</li>
+</ol>
+<h2>Starting and quitting</h2>
+<table>
+  <tr><th style="width:22%">System</th><th>How to start</th></tr>
+  <tr><td>Windows</td><td>double click <code>Lacuna-Notes.pyw</code></td></tr>
+  <tr><td>macOS</td><td>double click <code>start.command</code></td></tr>
+  <tr><td>Linux</td><td>run <code>start.sh</code></td></tr>
+  <tr><td>Anywhere</td><td><code>python3 -m lacuna_notes</code> in the program folder</td></tr>
+</table>
+<p>With Chrome or Chromium, Lacuna Notes appears in its own window like any program. Otherwise it opens as a tab in your default browser. Both work the same. To quit, close the window. The invisible part in the background says goodbye about ten minutes later.</p>
+<div class="box warn"><b>macOS and Linux</b>Starting on these systems has not been tried yet. If macOS refuses, right click the file and choose <i>Open</i>.</div>
+<p>On the very first start the program creates the notebook <code>Documents/Lacuna Notes</code> with a welcome page. You can begin at once. The interface starts in German: open the settings (the slider symbol at the bottom left) and choose <b>English</b> under <i>Sprache / Language</i>.</p>
+
+<h1 id="k3">3 The window: what is where?</h1>
+<p>The window has three columns. On the <b>left</b> you choose what to see. In the <b>middle</b> you work. On the <b>right</b> is what belongs to the open page.</p>
+<figure><img src="manual/en-overview.jpg" alt="Window with page list, page and side panel"><figcaption>Our example: the page “Garden plan”.</figcaption></figure>
+<table>
+  <tr><th style="width:22%">Area</th><th>What you find there</th></tr>
+  <tr><td>Very top left</td><td>The name of the notebook. A click switches it, creates a new one or starts an import. The <b>+</b> next to it makes a new page.</td></tr>
+  <tr><td>Left</td><td>The search field and four tabs: <i>Pages</i>, <i>Calendar</i>, <i>Tags</i>, <i>Tasks</i>.</td></tr>
+  <tr><td>Bottom left</td><td><i>Local</i> (or your cloud service), inbox, trash and settings.</td></tr>
+  <tr><td>Top middle</td><td>The arrows <i>back</i> and <i>forward</i>, as in a browser.</td></tr>
+  <tr><td>Top right</td><td><i>Board</i>, source view <code>&lt;&gt;</code>, side panel, menu “⋯”.</td></tr>
+  <tr><td>Below</td><td>The toolbar for formatting.</td></tr>
+  <tr><td>Very bottom</td><td><i>Saved</i> and the word count.</td></tr>
+</table>
+<p>Left bar too narrow? Drag its right edge. And if a symbol puzzles you, rest the mouse on it to see its name.</p>
+
+<h1 id="k4">4 Your first page</h1>
+<p>Time to create something. We plan a garden.</p>
+<ol class="steps">
+  <li>Click <i>New page</i> on the left (or press <kbd>Ctrl</kbd>+<kbd>N</kbd>).</li>
+  <li>Type <code>Garden plan</code> and click <i>Create</i>.</li>
+  <li>The empty page opens. Write a sentence such as <i>Everything about the spring rebuild.</i></li>
+  <li>Press <kbd>Enter</kbd> and carry on.</li>
+</ol>
+<figure><img src="manual/en-newpage.jpg" alt="Dialog New page"><figcaption>A name is enough.</figcaption></figure>
+<p>You will look in vain for a save button. Shortly after your last keystroke the bottom line says <i>Saved</i> and that is it.</p>
+<h2>The one thing that differs from Word</h2>
+<p>Lacuna Notes shows the page fully formatted. Click into a paragraph, list or table and <b>exactly that piece</b> turns into its notation: <b>important</b> becomes <code>**important**</code>. Make your change, click elsewhere (or press <kbd>Esc</kbd>) and it looks nice again. That is not a bug, it is how editing works. The arrow keys move from paragraph to paragraph. Below the last paragraph you can simply click and keep writing.</p>
+<p>To see the whole file as text, press <kbd>Ctrl</kbd>+<kbd>E</kbd> or the symbol <code>&lt;&gt;</code>. Press it again to return.</p>
+
+<h1 id="k5">5 Writing and formatting</h1>
+<p>The toolbar works two ways: pick the function and then type, or select existing text and then click. Selecting also works in the formatted view.</p>
+<h2>Headings, bold and lists</h2>
+<p>Give your plan some structure. Write <i>Next steps</i> on a new line and click <i>H2</i>. There is your heading, and it also shows up on the right under <i>Outline</i>. A click there jumps to it, which is worth gold on long pages.</p>
+<p>For <b>bold</b>, <i>italic</i> and <s>strikethrough</s> select the word and click <b>B</b>, <i>I</i> or <s>S</s> (or <kbd>Ctrl</kbd>+<kbd>B</kbd>, <kbd>Ctrl</kbd>+<kbd>I</kbd>). The symbols next to them make bulleted lists, numbered lists, quotes and dividers.</p>
+<p>In a list <kbd>Enter</kbd> starts the next item. When you are done, press <kbd>Enter</kbd> once more on the empty item and the list ends. <kbd>Tab</kbd> indents an item, <kbd>Shift</kbd>+<kbd>Tab</kbd> brings it back.</p>
+<p>Some breathing space? <kbd>Enter</kbd> on an empty line pushes the text down. Backspace pulls it up again.</p>
+<h2>Tables</h2>
+<p>Your budget wants to be a table. Click where it should go and then on the grid symbol <i>Insert table</i>. A grid with two columns appears, the first heading selected: type <i>Item</i>, press <kbd>Tab</kbd> and type <i>Cost</i>.</p>
+<ul>
+  <li><kbd>Tab</kbd> jumps to the next cell, <kbd>Shift</kbd>+<kbd>Tab</kbd> back. At the end a new row appears by itself.</li>
+  <li><kbd>Enter</kbd> goes one row down. On an empty last row <kbd>Enter</kbd> leaves the table.</li>
+  <li>Below the table are <i>+ Row</i>, <i>+ Column</i>, <i>Delete row</i>, <i>Delete column</i> and <i>Delete table</i>. They act where your cursor is.</li>
+</ul>
+<p>Click elsewhere and the finished table appears. A click on a cell takes you right back to it.</p>
+<h2>Colours</h2>
+<p>Select text and pick the <b>A</b> with the coloured line (text colour) or the pen (highlighter). <i>No colour</i> removes it.</p>
+<h2>Comments</h2>
+<p>To note something about a spot without changing the text, click there and then the speech bubble at the far right of the toolbar. Type your remark. A small mark like <code>k1</code> appears at the spot and the remark sits at the end of the page. To remove it, delete both.</p>
+<h2>Pictures and files</h2>
+<p>A photo of the garden? Three ways: the picture symbol in the toolbar, dragging the file into the text, or pasting a screenshot with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Lacuna Notes copies the file into a folder next to your page. A file may be up to 80 MB.</p>
+
+<h1 id="k6">6 Connecting pages</h1>
+<p>This is where a pile of notes becomes a notebook. You connect pages and later click your way through like in an encyclopaedia.</p>
+<h2>A link to another page</h2>
+<p>In the garden plan type <code>See also [[</code>. A list of your pages drops down. Type a few letters, choose with the arrow keys and press <kbd>Enter</kbd>.</p>
+<figure><img src="manual/en-link.jpg" alt="Suggestions after two square brackets"><figcaption>Two square brackets open the suggestions.</figcaption></figure>
+<p>The page does not exist yet? All the better. Choose <i>Create page …</i> or just write the link out: <code>[[Material list]]</code>. Such links look different from the others. A click creates the page and opens it. So you can plan ahead while writing and fill the gaps later.</p>
+<p>If the text is already there: select the word, press <kbd>Ctrl</kbd>+<kbd>L</kbd> (or the bracket symbol) and pick the target page. Your word stays and now leads there.</p>
+<h2>The side panel</h2>
+<p>Open the <i>Material list</i>. On the right, under <i>Links to this page</i>, it says “Garden plan”, although you entered nothing on the material list. Lacuna Notes remembers both directions. Below you see the <i>Links on this page</i>, the <i>Outline</i> and where the <i>File</i> is.</p>
+<h2>Links to the web</h2>
+<p>Select a word, press the chain (<kbd>Ctrl</kbd>+<kbd>K</kbd>), paste the address and confirm. <code>www.example.org</code> is enough, the program adds <code>https://</code>. Hovering over the link shows the real target. It opens in your default browser. Mail addresses deliberately stay plain text.</p>
+<h2>Tags</h2>
+<p>Write <code>#garden</code> anywhere on the page. That is a keyword and needs no further effort. The <i>Tags</i> tab lists all keywords with their count and a click shows the pages. <code>@word</code> counts too, handy for people.</p>
+
+<h1 id="k7">7 Keeping order</h1>
+<h2>Subpages</h2>
+<p>Pages can be stacked. Right click <i>Garden plan</i> and choose <i>New subpage</i>. Or create a page named <code>Garden plan:Costs</code>: the colon means “sits below”. A small arrow next to the page folds the subpages in and out.</p>
+<figure class="tall"><img src="manual/en-context.jpg" alt="Menu after right clicking a page"><figcaption>The right click is your friend.</figcaption></figure>
+<p>An entry with a folder symbol and a name in italics is a level without text of its own. <i>Create page</i> gives it one.</p>
+<h2>Moving and renaming</h2>
+<ul>
+  <li><b>Rename:</b> click the page, <kbd>F2</kbd>, type the new name.</li>
+  <li><b>Move:</b> drag one page onto another and it becomes its subpage. Drag it to the field at the very bottom to return it to the top level.</li>
+  <li><b>Fold or unfold everything:</b> right click in the left bar.</li>
+</ul>
+<p>No need to fear renaming: links to the page adjust automatically.</p>
+<h2>Deleting and restoring</h2>
+<p>Right click, <i>Delete</i>. If the page has subpages, a tick decides whether they go too. The page lands in the trash at the bottom left, where <i>Restore</i> brings it back. Only <i>Empty trash</i> deletes for good.</p>
+<h2>Forgotten pages</h2>
+<p>In the menu “⋯” the list of unlinked pages shows everything that links nowhere and is linked from nowhere. A good place for spring cleaning.</p>
+
+<h1 id="k8">8 Tasks</h1>
+<p>A plan without tasks is just a nice story. So let's get to work.</p>
+<h2>Tasks right in the text</h2>
+<p>Write <i>Build raised bed</i> on a new line in the garden plan and press <kbd>Ctrl</kbd>+<kbd>Space</kbd> (or the box in the toolbar). A box appears in front of the line. A click ticks the task off, another one undoes it.</p>
+<p>If you select only <b>part</b> of a line, say “get screws” in the middle of a sentence, the sentence stays and a separate task with that text appears below. That turns meeting notes into a to-do list in no time.</p>
+<h2>The “Tasks” tab</h2>
+<p>Click <i>Tasks</i> on the left. All open tasks from <b>all</b> pages are collected here. You never have to hunt for where you noted something. A click on the text jumps to the page, the box ticks it off there too.</p>
+<figure class="tall"><img src="manual/en-tasks.jpg" alt="Tasks tab"><figcaption>A folder on top, everything from your pages below.</figcaption></figure>
+<p><i>By date</i> sorts into overdue, today, tomorrow, this week, later and without date. <i>By page</i> groups by origin. <i>Completed</i> also shows what is ticked off.</p>
+<h2>Folders for tasks without a page</h2>
+<p>“Buy milk” needs no garden page. Click <i>New folder</i>, call it <i>Shopping</i> and type one task after the other into the field below, each followed by <kbd>Enter</kbd>. A click on the folder name folds it. A right click lets you rename it, delete it or open it as a page.</p>
+<p>A task from a page can be filed too: drag it onto a folder or pick one by right click. It <b>stays on its page</b> and also shows in the folder, with the page name below. The line gets a small note such as <code>[o: Shopping]</code>. It is the same task: ticking it in one place counts for both. <i>Remove from folder</i> in the right-click menu deletes the note. Only tasks you created directly inside a folder really move.</p>
+<h2>How long will it take?</h2>
+<p>Below each task it says <i>+ Size</i>. Choose <b>klein</b> (small, 1–2 h), <b>mittel</b> (medium, 4 h) or <b>groß</b> (large, 8–16 h). The words are German in both languages because they are written into your files. It is a rough estimate, not a time clock. It really pays off on the board.</p>
+<figure class="tall"><img src="manual/en-size.jpg" alt="Choosing the size of a task"><figcaption>Three sizes are enough.</figcaption></figure>
+<h2>By when?</h2>
+<p><i>+ Date</i> opens your system's calendar. Or click into the task line in the text and press <kbd>Ctrl</kbd>+<kbd>J</kbd>: then choose <i>Today</i>, <i>Tomorrow</i>, <i>In one week</i> or <i>Pick a date</i>. Overdue dates stand out in colour.</p>
+<h2>The same thing again and again</h2>
+<p>Sadly the lawn grows back every week. Add a date and a repeat rule to the task (easiest in source view with <kbd>Ctrl</kbd>+<kbd>E</kbd>):</p>
+<p><code>- [ ] Mow the lawn [d: 2027-04-03] [r: 1w]</code></p>
+<p>When you tick it off, it stays open and the date jumps to the next one. Possible are intervals such as <code>3d</code> (days), <code>2w</code> (weeks), <code>1m</code> (month) and <code>1y</code> (year) or the German words <code>täglich</code>, <code>werktäglich</code>, <code>wöchentlich</code>, <code>monatlich</code>, <code>jährlich</code>. Important: repeating needs a date written as <code>[d: …]</code>.</p>
+
+<h1 id="k9">9 The calendar</h1>
+<p>The <i>Calendar</i> tab shows one month. A dot under a day means: something is there. The arrows turn the pages.</p>
+<figure class="tall"><img src="manual/en-calendar.jpg" alt="Month calendar with marked days"><figcaption>Dots show dates and due tasks.</figcaption></figure>
+<p>Click a day. Its tasks and all text passages with that date appear below. Type a new task into the field for that day and press <kbd>Enter</kbd>. It goes into the task folder <i>Allgemein</i> (general).</p>
+<h2>Dates without a box</h2>
+<p>Not everything needs ticking. Write <code>Plant market [t: 2027-04-17]</code> on a page and the sentence shows on that day in the calendar. The handiest way is <kbd>Ctrl</kbd>+<kbd>J</kbd>, which types the bracket for you.</p>
+
+<h1 id="k10">10 The board</h1>
+<p>Some things you have to see to plan them. The board is a large free surface: put notes on it, push them around, draw arrows. Open it at the top right with <i>Board</i>. The first time it asks for a name. <i>Close</i> or <kbd>Esc</kbd> takes you back to your pages.</p>
+<figure><img src="manual/en-board.jpg" alt="Board with three columns and connected cards"><figcaption>Open, Doing, Done.</figcaption></figure>
+<h2>Columns and cards</h2>
+<ol class="steps">
+  <li>Click <i>Column</i> three times and name them <i>Open</i>, <i>Doing</i> and <i>Done</i>. <kbd>Enter</kbd> finishes the input.</li>
+  <li>Double click inside <i>Open</i> for a new card. Write <i>Measure the area</i> and press <kbd>Enter</kbd>. For a second line on the card use <kbd>Shift</kbd>+<kbd>Enter</kbd>.</li>
+  <li>Drag cards to where they currently stand. The number in the column head keeps count.</li>
+</ol>
+<p>A double click renames (or <kbd>F2</kbd> or the pen). The bottom right corner resizes, the button <i>Colour</i> paints the selected card or column. Dragging the empty surface moves your view.</p>
+<p>Each column has the switch <i>with cards</i> or <i>without cards</i>. It decides whether its cards travel along when you move the column. Holding <kbd>Shift</kbd> reverses it once.</p>
+<h2>Connecting: what comes after what?</h2>
+<p>Hover over a card: green dots sit on its edges. Drag one onto another card and an arrow appears. It means: <b>first this, then that</b>. Alternatively click the first card and then the second one while holding <kbd>Shift</kbd>.</p>
+<h2>The sums</h2>
+<p>Give the cards a size with the clock symbol. At the end of each chain Lacuna Notes adds up:</p>
+<ul>
+  <li><b>Σ 6–8 h:</b> all the work leading to this goal.</li>
+  <li><b>longest path:</b> the longest chain in a row. That is how long it takes if parallel work happens at the same time.</li>
+  <li><b>without size:</b> how many cards are still missing from the sum.</li>
+</ul>
+<p>Finished work no longer counts, so you see what is <b>still</b> ahead of you.</p>
+<figure><img src="manual/en-boardsum.jpg" alt="Selected connection with yellow and red button, sum below"><figcaption>A clicked line shows two buttons.</figcaption></figure>
+<p>Click a line and two buttons appear. The <b>red ✕</b> deletes the connection. The <b>yellow bar</b> keeps the arrow but stops the sum at this point, useful when two building phases depend on each other and you still want to estimate them separately.</p>
+<h2>Board and tasks work together</h2>
+<ul>
+  <li><b>Add task</b> lists all open tasks from your pages and folders. A click puts one on the board.</li>
+  <li>Such a card has a <b>box</b>. Ticking it completes the task in the note too. Changing the text on the card changes it there as well.</li>
+  <li>A free card becomes a real task with the <b>box symbol</b> on the card. If task folders exist, the program asks which one.</li>
+  <li>The <b>calendar symbol</b> gives the card a date. That makes it a task and puts it in the calendar.</li>
+  <li>If a card says <code>[[Material list]]</code>, the arrow ↗ opens the page.</li>
+</ul>
+<h2>Tidying up</h2>
+<p>Click a card and press <kbd>Del</kbd>. A task stays in its note. The list at the top switches between boards, <i>New board</i> makes one. <i>Delete board</i> moves it to <code>.lacuna-notes-trash/boards</code> in your notebook.</p>
+
+<h1 id="k11">11 Finding things again</h1>
+<h2>Jumping to a page</h2>
+<p><kbd>Ctrl</kbd>+<kbd>P</kbd>, a few letters, <kbd>Enter</kbd>. It does not get faster. Start with <code>&gt;</code> (or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>) to search <b>commands</b> instead, such as export or theme.</p>
+<h2>Searching everything</h2>
+<p>The field on the left (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) searches the content of all pages. Below each hit are the matching lines and a click jumps right there. Several words must all occur.</p>
+<figure class="tall"><img src="manual/en-search.jpg" alt="Search results in the left bar"><figcaption>Hits with their lines.</figcaption></figure>
+<table>
+  <tr><th style="width:34%">You type</th><th>You find</th></tr>
+  <tr><td><code>soil wood</code></td><td>pages with both words</td></tr>
+  <tr><td><code>"60 screws"</code></td><td>exactly this phrase</td></tr>
+  <tr><td><code>garden -tomatoes</code></td><td>“garden” but not “tomatoes”</td></tr>
+  <tr><td><code>#shopping</code></td><td>pages with this tag</td></tr>
+  <tr><td><code>hat:offen</code></td><td>open tasks (also <code>hat:erledigt</code> done, <code>hat:bild</code> picture, <code>hat:link</code>)</td></tr>
+  <tr><td><code>datum:woche</code></td><td>dates this week (also <code>heute</code> today, <code>morgen</code> tomorrow, <code>monat</code> month, <code>2027-03</code>)</td></tr>
+  <tr><td><code>in:Projects</code></td><td>only the page “Projects” and below (names without spaces)</td></tr>
+  <tr><td><code>geändert:7t</code></td><td>changed in the last seven days</td></tr>
+</table>
+<p>The filter words are German in both languages.</p>
+
+<h1 id="k12">12 Templates and quick notes</h1>
+<h2>Templates: never start from zero</h2>
+<p>If you often write the same skeleton, for meetings say, make it a template. Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>. If there are none yet, <i>Create sample templates</i> adds three (in German): meeting, project start and day plan. Pick one, name the new page and click <i>Create</i>.</p>
+<figure><img src="manual/en-template.jpg" alt="Dialog New page from template"><figcaption>Pick a template, type a name, done.</figcaption></figure>
+<p>Your own templates are ordinary pages below <code>Vorlagen</code> (German for templates, and it must be spelled like that), for example <code>Vorlagen:Watering plan</code>. Placeholders are filled in when the page is created:</p>
+<table>
+  <tr><th style="width:34%">Placeholder</th><th>becomes</th></tr>
+  <tr><td><code>{{titel}}</code></td><td>the name of the new page</td></tr>
+  <tr><td><code>{{datum}}</code>, <code>{{iso}}</code></td><td>17.04.2027 or 2027-04-17</td></tr>
+  <tr><td><code>{{wochentag}}</code>, <code>{{uhrzeit}}</code></td><td>weekday (German), 10:30</td></tr>
+  <tr><td><code>{{kalender}}</code></td><td>a calendar entry for today</td></tr>
+</table>
+<p>The first large heading of the template is replaced by the page name.</p>
+<h2>The inbox: note now, sort later</h2>
+<p>In the middle of your work you remember that the garden hose has a hole. Open the menu “⋯”, choose quick note, type the thought and send it to the inbox. Your current page stays where it is.</p>
+<p>The inbox symbol at the bottom left shows how much is waiting. Click it, enter a target page for each entry and file it. The text is appended to that page. The trash symbol discards it.</p>
+
+<h1 id="k13">13 Nothing gets lost</h1>
+<p>Deleted half the plan by accident? Take a deep breath, then <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> (or menu “⋯”, version history).</p>
+<figure><img src="manual/en-history.jpg" alt="Version history with coloured changes"><figcaption>Green was added since, struck-through red was removed.</figcaption></figure>
+<p>Pick an earlier version on the left and see the differences to today's page on the right. <i>Restore this version</i> brings it back. The current state stays in the history, so you can undo that as well.</p>
+<p>A new version is kept when saving, at most every five minutes, and the last 30 per page remain. For real safety copy the whole notebook folder to a second drive now and then.</p>
+
+<h1 id="k14">14 Notebooks and several computers</h1>
+<p>Work and garden should not mix? Make two notebooks. Each has its own pages, tasks, dates and boards.</p>
+<figure class="tall"><img src="manual/en-notebook.jpg" alt="Menu on the notebook name"><figcaption>A click on the name at the top left.</figcaption></figure>
+<ul>
+  <li><b>New notebook:</b> enter a name, choose a location, done.</li>
+  <li><b>Open notebook:</b> pick an existing folder.</li>
+  <li><b>Switch:</b> click a name in the list.</li>
+  <li><b>Delete this notebook:</b> you decide whether the folder goes to the computer's trash or just leaves the list. To delete you type the name as confirmation.</li>
+</ul>
+<h2>Working on two computers</h2>
+<p>Lacuna Notes has no sync of its own, on purpose. Put your notebook into a folder that OneDrive, Google Drive, Nextcloud or Dropbox already syncs and open the same folder on the second computer.</p>
+<p>If two devices change the same page, the program shows both versions and lets you keep yours, load the other one or keep both. When in doubt keep both and compare at leisure.</p>
+<h2>Together with Lacuna Agent</h2>
+<p>Add the notebook folder in <a href="https://github.com/Odnar-Lab/lacuna-agent">Lacuna Agent</a> under the additional shared folders. Your AI model can then read and write the pages. Lacuna Notes shows changes after a few seconds.</p>
+
+<h1 id="k15">15 Moving in and out: import and export</h1>
+<h2>Bringing notes along</h2>
+<p>Click the notebook name and then <i>Import notes</i>. Your originals are only read and stay unchanged.</p>
+<figure><img src="manual/en-import.jpg" alt="Dialog Import notes"><figcaption>Where do the notes come from?</figcaption></figure>
+<ol class="steps">
+  <li>Choose the source: Markdown folder or ZIP (also Obsidian and Joplin), Word, LibreOffice, HTML, text, or one long document to be split into pages at its headings. For Joplin export as “MD – Markdown” first.</li>
+  <li>Choose the folder or file. A preview tells you the number of pages.</li>
+  <li>Decide: a new notebook or the current one. In the current one the pages land below a page of their own and overwrite nothing.</li>
+  <li>Click <i>Import</i> and read the short report.</li>
+</ol>
+<p>Headings, bold, italic, lists, tables, links, pictures, colours, footnotes, comments, text boxes (as quotes) and drawings (as pictures) come along. Fonts do not. Drawings need LibreOffice installed, otherwise only their text remains. Charts made from table values and SmartArt are missing.</p>
+<div class="box"><b>Tip</b>Tasks and boards belong to a notebook. For a fresh start choose a new notebook.</div>
+<h2>Taking notes away</h2>
+<p>Menu “⋯”, export everything. The whole notebook becomes one file:</p>
+<ul>
+  <li><b>Word (.docx)</b> or <b>LibreOffice (.odt):</b> choose where to save. The page tree becomes the heading structure.</li>
+  <li><b>PDF:</b> a print view opens. Click the print button and choose “Save as PDF” as the printer.</li>
+</ul>
+<p>Templates are not exported and extra blank lines are dropped.</p>
+
+<h1 id="k16">16 Settings</h1>
+<p>The slider symbol at the bottom left.</p>
+<figure><img src="manual/en-settings.jpg" alt="Settings window"><figcaption>Everything at a glance.</figcaption></figure>
+<ul>
+  <li><b>Theme:</b> light, dark or like your system.</li>
+  <li><b>Accent colour:</b> green, blue, orange, red, gold or your own.</li>
+  <li><b>Font size</b> and <b>editor font</b> (proportional or monospace).</li>
+  <li><b>Language:</b> German or English.</li>
+  <li><b>Check for updates:</b> asks api.github.com only when you click and installs nothing. GitHub sees your IP address. If there is something new, download the ZIP and replace the program folder. Your notebooks are elsewhere and stay untouched.</li>
+</ul>
+
+<h1 id="k17">17 Safety and your data</h1>
+<table>
+  <tr><th style="width:34%">What</th><th>Where</th></tr>
+  <tr><td>Pages</td><td>in the notebook folder as <code>.md</code> files</td></tr>
+  <tr><td>Boards</td><td>in the subfolder <code>Boards</code></td></tr>
+  <tr><td>Deleted items</td><td><code>.lacuna-notes-trash</code></td></tr>
+  <tr><td>Earlier versions</td><td><code>.lacuna-notes-history</code></td></tr>
+</table>
+<ul>
+  <li>The interface is reachable only on your computer and protected by a secret key.</li>
+  <li>A click on an attachment opens harmless types only (pictures, PDF, text, Office without macros, audio, video). For anything else you just see the folder.</li>
+  <li>Only <code>http</code> and <code>https</code> addresses are opened. The target is visible on hover.</li>
+  <li>Collection folders such as <i>Documents</i>, <i>Desktop</i> or <i>Downloads</i> cannot be a notebook themselves. Use a subfolder.</li>
+</ul>
+<div class="box warn"><b>Not encrypted</b>Your pages are readable text files. Whoever gets to your computer or cloud folder can read them. Passwords and PINs do not belong there.</div>
+
+<h1 id="k18">18 When something is stuck</h1>
+<table>
+  <tr><th style="width:40%">Problem</th><th>Solution</th></tr>
+  <tr><td>Nothing happens on double click, or Windows asks how to open the file.</td><td>Python is missing. See chapter 2.</td></tr>
+  <tr><td>A normal browser tab opens.</td><td>Chrome or Chromium is not installed. Everything still works.</td></tr>
+  <tr><td>The display looks outdated or empty.</td><td>Press <kbd>F5</kbd>. Otherwise close the window and start again.</td></tr>
+  <tr><td>A colour or link button asks you to select text first.</td><td>Select a word first.</td></tr>
+  <tr><td>A notebook is missing from the list.</td><td>Its folder was moved. Use <i>Open notebook</i>.</td></tr>
+  <tr><td>A page is gone.</td><td>Trash at the bottom left or version history.</td></tr>
+  <tr><td>My template does not show up.</td><td>It must sit directly below the page <code>Vorlagen</code>.</td></tr>
+  <tr><td>The taskbar icon is the old one.</td><td>Unpin it and pin it again.</td></tr>
+</table>
+
+<h1 id="k19">19 For reference</h1>
+<p>On a Mac use <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>. Inside the app <kbd>F1</kbd> shows a short guide.</p>
+<table>
+  <tr><th style="width:36%">Key</th><th>Effect</th></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>new page</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd></td><td>new subpage</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>open a page</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>search commands</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td><td>search everything</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>save now</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>source view on/off</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd>, <kbd>Ctrl</kbd>+<kbd>I</kbd></td><td>bold, italic</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd></td><td>strikethrough</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>link to a page</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>link to the web</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>create or tick a task</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>J</kbd></td><td>insert date</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>new page from template</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></td><td>version history</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></td><td>side panel on/off</td></tr>
+  <tr><td><kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd></td><td>back, forward</td></tr>
+  <tr><td><kbd>F1</kbd>, <kbd>F2</kbd>, <kbd>F5</kbd></td><td>guide, rename, reload</td></tr>
+</table>
+<table>
+  <tr><th style="width:36%">In the file</th><th>Meaning</th></tr>
+  <tr><td><code># Text</code>, <code>## Text</code></td><td>heading 1, 2</td></tr>
+  <tr><td><code>[[Page]]</code></td><td>link to a page</td></tr>
+  <tr><td><code>[[Page|other text]]</code></td><td>link with its own text</td></tr>
+  <tr><td><code>#word</code></td><td>tag</td></tr>
+  <tr><td><code>- [ ] Text</code>, <code>- [x] Text</code></td><td>open, completed task</td></tr>
+  <tr><td><code>[d: 2027-04-03]</code></td><td>due on</td></tr>
+  <tr><td><code>[t: 2027-04-03]</code></td><td>date for the calendar (on a task: due on)</td></tr>
+  <tr><td><code>[r: 1w]</code></td><td>repeat</td></tr>
+  <tr><td><code>[g: klein]</code>, <code>[g: mittel]</code>, <code>[g: groß]</code></td><td>size: small, medium, large</td></tr>
+  <tr><td><code>[o: folder]</code></td><td>shown in that task folder</td></tr>
+</table>
+
+</body></html>

@@ -6,7 +6,7 @@ Lacuna Notes ist ein Wiki-Notizbuch: verlinkte Seiten, Kalender, Aufgaben und ei
 
 ## Starten
 
-Du brauchst Python ab Version 3.10. Unter Windows genügt ein Doppelklick auf `Lacuna-Notes.pyw`, sonst `python -m lacuna_notes`. Das Fenster öffnet sich in Edge oder Chrome ohne Adresszeile, sonst im Standardbrowser. Etwa zehn Minuten nach dem Schließen beendet sich das Programm von selbst.
+Du brauchst Python ab Version 3.10. Starte unter Windows `Lacuna-Notes.pyw` per Doppelklick, unter macOS `start.command` und unter Linux `start.sh`. Überall geht auch `python3 -m lacuna_notes`. Es öffnet sich in Chrome oder Chromium als eigenes Fenster ohne Adresszeile, sonst in deinem Standardbrowser. Etwa zehn Minuten nach dem Schließen beendet sich das Programm von selbst.
 
 Beim ersten Start entsteht das Notizbuch `Dokumente/Lacuna Notes`.
 
@@ -23,6 +23,7 @@ Beim ersten Start entsteht das Notizbuch `Dokumente/Lacuna Notes`.
 Klicke in den Text und schreibe los. Gespeichert wird von selbst. Du kannst zuerst eine Funktion wählen und dann schreiben oder Text markieren und dann die Funktion wählen.
 
 - **Fett, Kursiv, Durchgestrichen, Überschriften, Listen** stehen in der Werkzeugleiste.
+- **Tabellen:** Gittersymbol in der Leiste. In die Zellen klicken und tippen. `Tab` nächste Zelle, `Enter` nächste Zeile, in leerer letzter Zeile beendet `Enter` die Tabelle.
 - **Leere Zeilen:** `Enter` in einer leeren Zeile. Die Rücktaste nimmt sie wieder weg.
 - **Farben:** Text markieren, dann neben *H3* die Textfarbe oder den Marker wählen.
 - **Kommentar:** an die Stelle klicken und auf die Sprechblase rechts drücken. Er steht am Seitenende. Zum Löschen dort die Zeile und im Text die Nummer entfernen.
@@ -32,6 +33,7 @@ Klicke in den Text und schreibe los. Gespeichert wird von selbst. Du kannst zuer
 
 - **Neu:** Knopf *Neue Seite* oder `Strg+N`. Eine Unterseite legst du per Rechtsklick auf die Seite an.
 - **Öffnen:** `Strg+P` und den Namen tippen.
+- **Alle ein- oder ausklappen:** Rechtsklick in die linke Leiste. Das geht für Seiten und Aufgabenordner.
 - **Umbenennen und Verschieben:** Rechtsklick oder `F2`. Die Links passen sich an.
 - **Vorlagen:** Seiten unter *Vorlagen* sind Muster. *Neue Seite aus Vorlage* (`Strg+Umschalt+T`) legt eine Kopie an.
 - **Schnell notieren:** im Menü „⋯“. Die Einträge landen in der Inbox unten links und lassen sich später einsortieren.
@@ -51,7 +53,7 @@ Schreibe `#wort` in den Text. Alle Tags stehen im Reiter *Tags*, ein Klick zeigt
 - **Neu:** Knopf *Aufgabe* oder `Strg+Leertaste`. Markierst du nur einen Teil einer Zeile, entsteht darunter eine eigene Aufgabe aus diesem Text.
 - **Abhaken:** Kästchen anklicken.
 - **Ordner:** im Reiter *Aufgaben* auf *Neuer Ordner*, darunter Aufgaben eintippen. Ein Klick auf den Ordnernamen klappt ihn ein, per Rechtsklick öffnest du ihn als Seite.
-- **Verschieben:** Aufgabe auf einen Ordner ziehen oder per Rechtsklick den Ordner wählen. Sie verlässt dabei ihre bisherige Seite.
+- **Verschieben:** Aufgabe auf einen Ordner ziehen oder per Rechtsklick den Ordner wählen. Sie bleibt auf ihrer Seite und erscheint zusätzlich im Ordner (Vermerk `[o: Ordner]`). *Aus Ordner nehmen* steht im Rechtsklick-Menü. Aufgaben, die im Ordner angelegt wurden, ziehen um.
 - **Größe:** *+ Größe* oder Rechtsklick: klein (1–2 h), mittel (4 h), groß (8–16 h).
 - **Termin:** *+ Datum* oder der Kalenderknopf (`Strg+J`): Heute, Morgen, in einer Woche oder ein Tag aus dem Kalender.
 
@@ -65,6 +67,7 @@ In der Datei steht:
 | `[t: 2026-12-24]` | Termin im Kalender |
 | `[r: wöchentlich]` oder `[r: 2w]` | wiederholt sich |
 | `[g: klein]`, `[g: mittel]`, `[g: groß]` | Größe |
+| `[o: Ordner]` | erscheint im Aufgabenordner |
 
 ## Board
 

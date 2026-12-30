@@ -442,6 +442,13 @@ textarea.blk-edit {
 .md li.task.done { color: var(--muted); }
 .md li.task.done > :not(ul):not(ol):not(input) { text-decoration: line-through; }
 .table-wrap { overflow-x: auto; margin: 1em 0; }
+.md table.grid-edit { width: 100%; table-layout: fixed; }
+.md .grid-edit th, .md .grid-edit td { padding: 0; vertical-align: top; background: var(--bg); }
+.md .grid-edit th { background: var(--bg-soft); }
+textarea.grid-cell { display: block; width: 100%; resize: none; overflow: hidden; border: 0; margin: 0; padding: 6px 12px; background: transparent; color: var(--fg); font: inherit; line-height: 1.5; }
+textarea.grid-cell:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.grid-edit th textarea.grid-cell { font-weight: 650; }
+.grid-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .md table { border-collapse: collapse; min-width: 50%; }
 .md th, .md td { border: 1px solid var(--border); padding: 6px 12px; text-align: left; }
 .md th { background: var(--bg-soft); font-weight: 650; }

@@ -252,6 +252,19 @@ window.NW = window.NW || {};
       this.insertText(s, e, full, s + (caretOffset == null ? full.length : lead.length + caretOffset));
     }
 
+    // Leere Tabelle mit Leerzeile davor und danach; die erste Überschrift ist zum Überschreiben markiert
+    insertTable() {
+      const { selectionEnd: s, value: v } = this.ta;
+      const word = document.documentElement.lang === 'en' ? 'Column' : 'Spalte';
+      const before = v.slice(0, s);
+      const after = v.slice(s);
+      const lead = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+      const tail = !after || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+      const table = `| ${word} 1 | ${word} 2 |\n| --- | --- |\n|  |  |`;
+      const at = s + lead.length + 2;
+      this.insertText(s, s, lead + table + tail, at, at + word.length + 2);
+    }
+
     insertWikiLink(target, alias) {
       const { selectionStart: s, selectionEnd: e } = this.ta;
       this.insertText(s, e, `[[${target}${alias ? '|' + alias : ''}]]`);

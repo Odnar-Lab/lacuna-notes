@@ -77,6 +77,8 @@ RECUR = re.compile(r"\[(?:r|wiederholt):([^\]]{1,40})\]", re.I)
 DUE = re.compile(r"(?:\[d:\s*|📅\s*)(\d{4}-\d{2}-\d{2})\]?")
 TDATE = re.compile(r"\[t:\s*(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})\]")
 SIZE = re.compile(r"\[g:\s*(klein|mittel|groß)\]")
+# Aufgabenordner, in dem eine Aufgabe zusätzlich erscheint; die Zeile bleibt auf ihrer Seite
+FOLDER = re.compile(r"\[o:\s*([^\[\]]{1,120})\]")
 # alle Datumsangaben, die an einer Aufgabe stehen können
 MARK = re.compile(r"\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2}|\[t:\s*(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})\]")
 EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.-]*://|mailto:)", re.I)
@@ -169,7 +171,8 @@ def parse_page(content):
         if tm and om:
             text = om[3]
             dm, rm = DUE.search(text), RECUR.search(text)
-            tasks.append({"line": i, "done": tm[2] != " ", "text": text, "due": (dm and to_iso(dm[1])) or next((to_iso(x) for x in TDATE.findall(text) if to_iso(x)), None),
+            fm = FOLDER.search(text)
+            tasks.append({"folder": fm[1].strip() if fm else None, "line": i, "done": tm[2] != " ", "text": text, "due": (dm and to_iso(dm[1])) or next((to_iso(x) for x in TDATE.findall(text) if to_iso(x)), None),
                           "recur": rm[1].strip() if rm and parse_recur(rm[1]) else None})
         for_tags = ml
         for pattern in (WIKI, r"\]\([^)]*\)", r"https?://\S+"):

@@ -8,12 +8,12 @@ import mimetypes
 import os
 import re
 import secrets
-import shutil
 import socket
 import subprocess
 import sys
 import threading
 import time
+import shutil
 import webbrowser
 from datetime import date
 from datetime import datetime
@@ -85,8 +85,22 @@ def native_dialog(kind, title, exts=(), multi=False, name=""):
 
 
 def recycle(path):
+    failed = Fail("Der Ordner konnte nicht in den Papierkorb verschoben werden.")
+    if sys.platform == "darwin":
+        trash = Path.home() / ".Trash"
+        target = trash / Path(path).name
+        if target.exists():
+            target = trash / f"{Path(path).name} {datetime.now():%Y%m%d-%H%M%S}"
+        try:
+            os.rename(path, target)  # nur umbenennen: nie kopieren und dann löschen
+        except OSError:
+            raise failed
+        return
     if os.name != "nt":
-        raise Fail("In den Papierkorb verschieben geht hier nur unter Windows. Bitte den Ordner selbst löschen.")
+        gio = shutil.which("gio")
+        if not gio or subprocess.run([gio, "trash", "--", str(path)], capture_output=True).returncode:
+            raise failed
+        return
 
     class Op(ctypes.Structure):
         _fields_ = [("hwnd", ctypes.c_void_p), ("func", ctypes.c_uint), ("src", ctypes.c_wchar_p), ("dst", ctypes.c_wchar_p),
@@ -95,7 +109,7 @@ def recycle(path):
     # löschen, rückgängig machbar, ohne Rückfrage, aber warnen, falls endgültig gelöscht würde
     op = Op(None, 3, str(path) + "\0", None, 0x40 | 0x10 | 0x4 | 0x4000, 0, None, None)
     if ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op)) or op.aborted:
-        raise Fail("Der Ordner konnte nicht in den Papierkorb verschoben werden.")
+        raise failed
 
 
 def open_path(path):
@@ -663,11 +677,14 @@ def make_server(app, port=0):
 
 
 def open_window(url):
-    """Eigenes Fenster ohne Adresszeile, wenn Edge oder Chrome vorhanden ist."""
-    candidates = [shutil.which(n) for n in ("msedge", "google-chrome", "chromium", "chrome")]
-    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
+    """In Chrome oder Chromium als eigenes Fenster ohne Adresszeile, sonst im Standardbrowser."""
+    candidates = [shutil.which(n) for n in ("google-chrome", "google-chrome-stable", "chrome", "chromium", "chromium-browser")]
+    if sys.platform == "darwin":
+        for apps in (Path("/Applications"), Path.home() / "Applications"):
+            candidates += [str(apps / f"{n}.app" / "Contents" / "MacOS" / n) for n in ("Google Chrome", "Chromium")]
+    for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"), os.environ.get("LOCALAPPDATA")):
         if base:
-            candidates += [os.path.join(base, *p) for p in (("Microsoft", "Edge", "Application", "msedge.exe"), ("Google", "Chrome", "Application", "chrome.exe"))]
+            candidates += [os.path.join(base, *p, "Application", "chrome.exe") for p in (("Google", "Chrome"), ("Chromium",))]
     for exe in candidates:
         if exe and os.path.isfile(exe):
             subprocess.Popen([exe, f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

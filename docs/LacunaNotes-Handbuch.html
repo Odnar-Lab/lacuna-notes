@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lacuna Notes – Handbuch</title><link rel="icon" href="logo.png">
+<style>
+  @page { size: A4; margin: 22mm 20mm 22mm 25mm; }
+  :root { --acc: #0a9d63; --line: #dfe3e8; --soft: #f4f6f8; --warn: #fff6e5; --warnb: #e0a43a; --bad: #fdeeee; --badb: #d9534f; --ok: #e9f8f1; }
+  * { box-sizing: border-box; }
+  body { font: 11pt/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: #1f2329; max-width: 880px; margin: 0 auto; padding: 24px 28px 80px; }
+  h1 { font-size: 22pt; margin: 2.2em 0 .5em; padding-bottom: .2em; border-bottom: 3px solid var(--acc); page-break-before: always; }
+  h1.first, h1.nobreak { page-break-before: avoid; }
+  h2 { font-size: 15pt; margin: 1.8em 0 .4em; }
+  h3 { font-size: 12pt; margin: 1.4em 0 .3em; }
+  p, li { orphans: 3; widows: 3; }
+  a { color: #0b6bcb; }
+  code, kbd { font: 10pt/1.3 Consolas, "Cascadia Mono", monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  kbd { border-bottom-width: 2px; }
+  pre { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; overflow: auto; font: 10pt/1.4 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: .8em 0 1.2em; font-size: 10pt; }
+  th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  tr { page-break-inside: avoid; }
+  figure { margin: 1.2em 0 1.6em; page-break-inside: avoid; }
+  figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  figure.tall img { width: 78%; display: block; margin: 0 auto; }
+  .platzhalter { border: 2px dashed #b8841c; background: #fff8e6; color: #7a5410; border-radius: 10px; padding: 1.2em; margin: 1em 0 1.4em; text-align: center; font-size: 10pt; page-break-inside: avoid; }
+  figcaption { font-size: 9.5pt; color: #5b636e; margin-top: .4em; text-align: center; }
+  .box { border-left: 5px solid var(--acc); background: var(--ok); padding: 8px 14px; border-radius: 6px; margin: 1em 0; page-break-inside: avoid; }
+  .box.warn { border-color: var(--warnb); background: var(--warn); }
+  .box.bad { border-color: var(--badb); background: var(--bad); }
+  .box b:first-child { display: block; margin-bottom: 2px; }
+  .cover { text-align: center; padding: 40px 0 40px; }
+  .cover h1 { border: 0; font-size: 34pt; page-break-before: avoid; margin: 0; }
+  .cover h1.logo { margin: 0 0 28px; }
+  .cover h1.logo img { width: 100%; display: block; border-radius: 18px; }
+  .cover p { font-size: 14pt; color: #4b535d; }
+  .toc { columns: 2; column-gap: 40px; font-size: 10.5pt; }
+  .toc ol { margin: 0; padding-left: 1.3em; }
+  .toc li { margin: .15em 0; break-inside: avoid; }
+  ol.steps > li { margin: .5em 0; }
+  svg.ic { width: 1.1em; height: 1.1em; fill: none; stroke: #0a8f55; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; margin-right: .2em; }
+  .small { font-size: 9.5pt; color: #5b636e; }
+  @media print { body { padding: 0; max-width: none; } a { color: inherit; text-decoration: none; } }
+  .cover h1.logo img { width: 190px; margin: 0 auto; border-radius: 42px; }
+  .cover h1.title { border: 0; }
+  figure.tall img { width: 42%; }
+</style>
+</head><body>
+<div class="cover">
+  <h1 class="first logo"><img src="logo.png" alt="Lacuna Notes"></h1>
+  <h1 class="nobreak title">Lacuna Notes</h1>
+  <p><b>Das Handbuch zum Mitmachen</b></p>
+  <p>Seiten, Aufgaben, Kalender und Board<br>für Windows, macOS und Linux</p>
+  <p class="small">Version 2.0.1 · Dezember 2026</p>
+</div>
+
+<h2 class="nobreak">Inhalt</h2>
+<div class="toc"><ol>
+  <li><a href="#k1">Worum geht es?</a></li>
+  <li><a href="#k2">Installieren und starten</a></li>
+  <li><a href="#k3">Das Fenster: wo ist was?</a></li>
+  <li><a href="#k4">Deine erste Seite</a></li>
+  <li><a href="#k5">Schreiben und gestalten</a></li>
+  <li><a href="#k6">Seiten verbinden</a></li>
+  <li><a href="#k7">Ordnung halten</a></li>
+  <li><a href="#k8">Aufgaben</a></li>
+  <li><a href="#k9">Der Kalender</a></li>
+  <li><a href="#k10">Das Board</a></li>
+  <li><a href="#k11">Wiederfinden</a></li>
+  <li><a href="#k12">Vorlagen und schnelle Notizen</a></li>
+  <li><a href="#k13">Nichts geht verloren</a></li>
+  <li><a href="#k14">Notizbücher und mehrere Rechner</a></li>
+  <li><a href="#k15">Umziehen: Import und Export</a></li>
+  <li><a href="#k16">Einstellungen</a></li>
+  <li><a href="#k17">Sicherheit und deine Daten</a></li>
+  <li><a href="#k18">Wenn etwas klemmt</a></li>
+  <li><a href="#k19">Zum Nachschlagen</a></li>
+</ol></div>
+
+<div class="box"><b>So liest du dieses Handbuch</b>
+Die Kapitel 2 bis 4 bringen dich zum Laufen. Ab Kapitel 5 baust du an einem Beispiel weiter: Du planst einen Garten. Lies am besten mit geöffnetem Programm und probiere alles sofort aus. Kaputtmachen kannst du dabei wenig, denn Lacuna Notes hebt alte Stände auf.</div>
+
+<h1 id="k1">1 Worum geht es?</h1>
+<p>Vermutlich kennst du das: Eine Idee steht auf einem Zettel, die Einkaufsliste im Handy, der Termin im Kopf und die Datei „Plan_neu_final2.docx“ irgendwo auf der Festplatte. Lacuna Notes sammelt das an einem Ort. Du schreibst <b>Seiten</b>, verbindest sie miteinander, hakst <b>Aufgaben</b> ab, siehst Termine im <b>Kalender</b> und schiebst auf dem <b>Board</b> Karten hin und her, bis der Plan steht.</p>
+<p>Alles, was du schreibst, liegt als gewöhnliche Textdatei in einem Ordner auf deinem Rechner. Es gibt kein Konto, keine Anmeldung und keine Cloud, in die etwas wandert, ohne dass du es willst. Würdest du Lacuna Notes morgen löschen, lägen deine Notizen immer noch da und ließen sich mit jedem Editor öffnen. Das Programm geht nur ins Netz, wenn du selbst nach Updates suchst oder einen Internetlink anklickst.</p>
+<p>Ein paar Wörter tauchen immer wieder auf:</p>
+<table>
+  <tr><th style="width:22%">Wort</th><th>Gemeint ist</th></tr>
+  <tr><td>Notizbuch</td><td>Ein Ordner mit deinen Seiten, Aufgaben und Boards.</td></tr>
+  <tr><td>Seite</td><td>Eine Notiz. Sie kann Unterseiten haben.</td></tr>
+  <tr><td>Link</td><td>Eine anklickbare Verbindung von einer Seite zur anderen.</td></tr>
+  <tr><td>Tag</td><td>Ein Schlagwort im Text, zum Beispiel <code>#garten</code>.</td></tr>
+  <tr><td>Aufgabe</td><td>Eine Zeile mit einem Kästchen zum Abhaken.</td></tr>
+  <tr><td>Markdown</td><td>Die schlichte Schreibweise in den Dateien: <code>**fett**</code> wird <b>fett</b>. Du musst sie nicht lernen, die Knöpfe erledigen das.</td></tr>
+</table>
+
+<h1 id="k2">2 Installieren und starten</h1>
+<p>Lacuna Notes braucht keine Installation im üblichen Sinn. Du brauchst nur zwei Dinge: <b>Python</b> (ab Version 3.10), ein kostenloses Hilfsprogramm, und den Ordner mit Lacuna Notes.</p>
+<h2>Python besorgen (Windows)</h2>
+<p>Hast du Python schon, überspringe den Abschnitt. Falls nicht: keine Sorge, du musst nichts eintippen.</p>
+<ol class="steps">
+  <li>Öffne <a href="https://www.python.org/downloads/">python.org/downloads</a>. Klicke <b>nicht</b> auf den großen gelben Knopf, sondern auf den Link <i>Python 3.x.x</i> in der Zeile darunter.</li>
+  <li>Öffne die heruntergeladene Datei <code>python-3.x.x-amd64.exe</code> mit einem Doppelklick.</li>
+  <li>Setze im ersten Fenster unten den Haken bei <b>„Add python.exe to PATH“</b>. Dann erst klickst du auf <i>Install Now</i>. Der Haken ist klein und wichtig: Ohne ihn findet Windows Python nicht.</li>
+</ol>
+<figure><img src="manual/win-03-python-download.png" alt="Download-Seite von python.org"><figcaption>Der Link unter dem gelben Knopf.</figcaption></figure>
+<figure class="tall"><img src="manual/win-04-add-to-path.png" alt="Installationsfenster von Python"><figcaption>Erst den Haken setzen, dann installieren.</figcaption></figure>
+<p>Unter macOS holst du Python ebenfalls von python.org. Bei den meisten Linux-Systemen ist es schon vorhanden.</p>
+<h2>Lacuna Notes holen</h2>
+<ol class="steps">
+  <li>Öffne die <a href="https://github.com/Odnar-Lab/lacuna-notes/releases/latest">Download-Seite</a> und klicke unter „Assets“ auf <code>Source code (zip)</code>.</li>
+  <li>Entpacke die ZIP-Datei. Unter Windows: Rechtsklick, <i>Alle extrahieren</i>. Ein Doppelklick auf die ZIP zeigt nur eine Vorschau, aus der das Programm nicht richtig läuft.</li>
+  <li>Lege den entpackten Ordner an einen Platz, an dem er bleiben darf.</li>
+</ol>
+<h2>Starten und beenden</h2>
+<table>
+  <tr><th style="width:22%">System</th><th>So startest du</th></tr>
+  <tr><td>Windows</td><td>Doppelklick auf <code>Lacuna-Notes.pyw</code></td></tr>
+  <tr><td>macOS</td><td>Doppelklick auf <code>start.command</code></td></tr>
+  <tr><td>Linux</td><td><code>start.sh</code> ausführen</td></tr>
+  <tr><td>Überall</td><td>im Programmordner <code>python3 -m lacuna_notes</code></td></tr>
+</table>
+<p>Hast du Chrome oder Chromium, erscheint Lacuna Notes in einem eigenen Fenster wie ein normales Programm. Sonst öffnet es sich als Tab in deinem Standardbrowser. Beides funktioniert gleich. Zum Beenden schließt du das Fenster. Der unsichtbare Teil im Hintergrund verabschiedet sich etwa zehn Minuten später von selbst.</p>
+<div class="box warn"><b>macOS und Linux</b>Auf diesen Systemen ist der Start noch nicht erprobt. Weigert sich macOS, klicke mit der rechten Maustaste auf die Datei und wähle <i>Öffnen</i>.</div>
+<p>Beim allerersten Start legt das Programm für dich das Notizbuch <code>Dokumente/Lacuna Notes</code> an und zeigt eine Willkommensseite. Du kannst sofort loslegen.</p>
+
+<h1 id="k3">3 Das Fenster: wo ist was?</h1>
+<p>Das Fenster hat drei Spalten. <b>Links</b> suchst du aus, was du sehen willst. In der <b>Mitte</b> arbeitest du. <b>Rechts</b> steht, was mit der offenen Seite zusammenhängt.</p>
+<figure><img src="manual/de-overview.jpg" alt="Fenster mit Seitenliste, Seite und rechter Leiste"><figcaption>Unser Beispiel: die Seite „Gartenplan“.</figcaption></figure>
+<table>
+  <tr><th style="width:22%">Bereich</th><th>Was du dort findest</th></tr>
+  <tr><td>Ganz oben links</td><td>Der Name des Notizbuchs. Ein Klick wechselt es, legt ein neues an oder startet den Import. Das <b>+</b> daneben erzeugt eine neue Seite.</td></tr>
+  <tr><td>Links</td><td>Das Suchfeld und darunter vier Reiter: <i>Seiten</i>, <i>Kalender</i>, <i>Tags</i>, <i>Aufgaben</i>.</td></tr>
+  <tr><td>Unten links</td><td><i>Lokal</i> (oder der Name deines Cloud-Dienstes), die Inbox, der Papierkorb und die Einstellungen (das Symbol mit den Reglern).</td></tr>
+  <tr><td>Oben in der Mitte</td><td>Die Pfeile <i>zurück</i> und <i>vor</i> wie im Browser.</td></tr>
+  <tr><td>Oben rechts</td><td><i>Board</i>, Quelltext <code>&lt;&gt;</code>, rechte Leiste ein- und ausblenden, Menü „⋯“.</td></tr>
+  <tr><td>Darunter</td><td>Die Werkzeugleiste zum Gestalten.</td></tr>
+  <tr><td>Ganz unten</td><td><i>Gespeichert</i> und die Anzahl der Wörter.</td></tr>
+</table>
+<p>Die linke Leiste ist dir zu schmal? Ziehe an ihrem rechten Rand. Und wenn du ein Symbol nicht deuten kannst, halte die Maus kurz darüber: Dann steht sein Name da.</p>
+
+<h1 id="k4">4 Deine erste Seite</h1>
+<p>Zeit, etwas anzulegen. Wir planen einen Garten.</p>
+<ol class="steps">
+  <li>Klicke links auf <i>Neue Seite</i> (oder drücke <kbd>Strg</kbd>+<kbd>N</kbd>).</li>
+  <li>Tippe <code>Gartenplan</code> und klicke auf <i>Anlegen</i>.</li>
+  <li>Die leere Seite öffnet sich. Schreibe einen Satz, etwa: <i>Alles rund um den Umbau im Frühjahr.</i></li>
+  <li>Drücke <kbd>Enter</kbd> und schreibe weiter.</li>
+</ol>
+<figure><img src="manual/de-newpage.jpg" alt="Fenster Neue Seite mit Eingabefeld"><figcaption>Ein Name genügt.</figcaption></figure>
+<p>Einen Speichern-Knopf suchst du vergeblich. Kurz nach dem letzten Tastendruck steht unten <i>Gespeichert</i>, und das war es.</p>
+<h2>Die eine Sache, die anders ist als in Word</h2>
+<p>Lacuna Notes zeigt dir die Seite fertig gestaltet. Klickst du in einen Absatz, eine Liste oder eine Tabelle, verwandelt sich <b>genau dieses Stück</b> in seine Schreibweise: Aus <b>wichtig</b> wird <code>**wichtig**</code>. Du änderst, klickst woandershin (oder drückst <kbd>Esc</kbd>) und alles sieht wieder hübsch aus. Das ist kein Fehler, sondern der Arbeitsmodus. Mit den Pfeiltasten wanderst du von Absatz zu Absatz. Unterhalb des letzten Absatzes kannst du einfach hinklicken und weiterschreiben.</p>
+<p>Möchtest du lieber die ganze Datei als Text sehen, drücke <kbd>Strg</kbd>+<kbd>E</kbd> oder das Symbol <code>&lt;&gt;</code>. Noch einmal drücken bringt dich zurück.</p>
+
+<h1 id="k5">5 Schreiben und gestalten</h1>
+<p>Die Werkzeugleiste funktioniert auf zwei Wegen: Du wählst zuerst die Funktion und schreibst dann, oder du markierst vorhandenen Text und klickst dann. Markieren kannst du auch in der fertig gestalteten Ansicht.</p>
+<h2>Überschriften, Fett und Listen</h2>
+<p>Gib deinem Plan Struktur. Schreibe <i>Nächste Schritte</i> in eine neue Zeile und klicke auf <i>H2</i>. Schon steht dort eine Überschrift und rechts unter <i>Gliederung</i> taucht sie auf. Ein Klick in der Gliederung springt später direkt dorthin, was bei langen Seiten Gold wert ist.</p>
+<p>Für <b>fett</b>, <i>kursiv</i> und <s>durchgestrichen</s> markierst du das Wort und klickst auf <b>B</b>, <i>I</i> oder <s>S</s> (oder <kbd>Strg</kbd>+<kbd>B</kbd>, <kbd>Strg</kbd>+<kbd>I</kbd>). Die Symbole daneben erzeugen Aufzählungen, nummerierte Listen, Zitate und Trennlinien.</p>
+<p>In einer Liste legt <kbd>Enter</kbd> den nächsten Punkt an. Bist du fertig, drücke auf dem leeren Punkt noch einmal <kbd>Enter</kbd> und die Liste endet. <kbd>Tab</kbd> rückt einen Punkt ein, <kbd>Umschalt</kbd>+<kbd>Tab</kbd> holt ihn zurück.</p>
+<p>Ein bisschen Luft gefällig? <kbd>Enter</kbd> in einer leeren Zeile schiebt den Text nach unten. Die Rücktaste holt ihn wieder hoch.</p>
+<h2>Tabellen</h2>
+<p>Dein Budget will in eine Tabelle. Klicke an die gewünschte Stelle und dann auf das Gittersymbol <i>Tabelle einfügen</i>. Es erscheint ein Raster mit zwei Spalten, die erste Überschrift ist markiert: Tippe <i>Posten</i>, drücke <kbd>Tab</kbd> und tippe <i>Kosten</i>.</p>
+<ul>
+  <li><kbd>Tab</kbd> springt in die nächste Zelle, <kbd>Umschalt</kbd>+<kbd>Tab</kbd> zurück. Am Ende entsteht von selbst eine neue Zeile.</li>
+  <li><kbd>Enter</kbd> geht eine Zeile tiefer. In der leeren letzten Zeile beendet <kbd>Enter</kbd> die Tabelle.</li>
+  <li>Unter der Tabelle stehen die Knöpfe <i>+ Zeile</i>, <i>+ Spalte</i>, <i>Zeile löschen</i>, <i>Spalte löschen</i> und <i>Tabelle löschen</i>. Sie wirken dort, wo dein Cursor steht.</li>
+</ul>
+<p>Klickst du woandershin, erscheint die fertige Tabelle. Ein Klick auf eine Zelle bringt dich genau dorthin zurück.</p>
+<h2>Farben</h2>
+<p>Markiere Text und wähle das <b>A</b> mit dem farbigen Strich (Textfarbe) oder den Stift (Markierung wie mit dem Textmarker). Mit <i>Ohne Farbe</i> wirst du sie wieder los.</p>
+<h2>Kommentare</h2>
+<p>Willst du dir zu einer Stelle etwas merken, ohne den Text zu verändern, klicke dorthin und dann auf die Sprechblase ganz rechts in der Leiste. Tippe deine Anmerkung ein. An der Stelle erscheint eine kleine Marke wie <code>k1</code>, die Anmerkung steht am Seitenende. Zum Entfernen löschst du beides.</p>
+<h2>Bilder und Dateien</h2>
+<p>Ein Foto vom Garten? Drei Wege führen ans Ziel: das Bildsymbol in der Leiste, die Datei mit der Maus in den Text ziehen oder einen Bildschirmausschnitt mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen. Lacuna Notes kopiert die Datei in einen Ordner neben deiner Seite. Eine Datei darf bis zu 80 MB groß sein.</p>
+
+<h1 id="k6">6 Seiten verbinden</h1>
+<p>Hier wird aus einem Stapel Zettel ein Notizbuch. Du verbindest Seiten und klickst dich später durch wie in einem Lexikon.</p>
+<h2>Ein Link zu einer anderen Seite</h2>
+<p>Schreibe im Gartenplan <code>Siehe auch [[</code>. Sofort klappt eine Liste mit deinen Seiten auf. Tippe ein paar Buchstaben, wähle mit den Pfeiltasten und drücke <kbd>Enter</kbd>.</p>
+<figure><img src="manual/de-link.jpg" alt="Vorschlagsliste nach zwei eckigen Klammern"><figcaption>Zwei eckige Klammern öffnen die Vorschläge.</figcaption></figure>
+<p>Die Seite gibt es noch gar nicht? Umso besser. Wähle <i>Neue Seite … anlegen</i> oder schreibe den Link einfach aus: <code>[[Materialliste]]</code>. Solche Links sehen anders aus als die übrigen. Ein Klick darauf legt die Seite an und öffnet sie. So kannst du beim Schreiben vorausplanen und die Lücken später füllen.</p>
+<p>Hast du den Text schon, geht es auch so: Wort markieren, <kbd>Strg</kbd>+<kbd>L</kbd> (oder das Klammersymbol) und die Zielseite auswählen. Dein Wort bleibt stehen und führt nun dorthin.</p>
+<h2>Die rechte Leiste</h2>
+<p>Öffne die <i>Materialliste</i>. Rechts unter <i>Verweise auf diese Seite</i> steht „Gartenplan“, obwohl du auf der Materialliste nichts eingetragen hast. Lacuna Notes merkt sich beide Richtungen. Darunter siehst du die <i>Links auf dieser Seite</i>, die <i>Gliederung</i> und wo die <i>Datei</i> liegt.</p>
+<h2>Links ins Internet</h2>
+<p>Markiere ein Wort, drücke auf die Kette (<kbd>Strg</kbd>+<kbd>K</kbd>), füge die Adresse ein und bestätige. <code>www.beispiel.de</code> genügt, das <code>https://</code> ergänzt das Programm. Fährst du mit der Maus über den Link, siehst du das wahre Ziel. Geöffnet wird er im Standardbrowser. Mailadressen bleiben bewusst normaler Text.</p>
+<h2>Tags</h2>
+<p>Schreibe <code>#garten</code> irgendwo auf die Seite. Das ist ein Schlagwort, mehr Aufwand braucht es nicht. Im Reiter <i>Tags</i> siehst du alle Schlagwörter mit ihrer Häufigkeit und ein Klick zeigt die passenden Seiten. Auch <code>@wort</code> zählt als Tag, praktisch für Personen.</p>
+
+<h1 id="k7">7 Ordnung halten</h1>
+<h2>Unterseiten</h2>
+<p>Seiten lassen sich stapeln. Klicke mit der rechten Maustaste auf <i>Gartenplan</i> und wähle <i>Neue Unterseite</i>. Oder lege eine Seite namens <code>Gartenplan:Kosten</code> an: Der Doppelpunkt bedeutet „liegt darunter“. Ein kleiner Pfeil neben der Seite klappt die Unterseiten auf und zu.</p>
+<figure class="tall"><img src="manual/de-context.jpg" alt="Menü nach Rechtsklick auf eine Seite"><figcaption>Der Rechtsklick ist dein Freund.</figcaption></figure>
+<p>Ein Eintrag mit Ordnersymbol und kursivem Namen ist eine Zwischenebene ohne eigenen Text. Über <i>Seite anlegen</i> bekommt sie einen.</p>
+<h2>Verschieben und umbenennen</h2>
+<ul>
+  <li><b>Umbenennen:</b> Seite anklicken, <kbd>F2</kbd>, neuen Namen eingeben.</li>
+  <li><b>Verschieben:</b> eine Seite mit der Maus auf eine andere ziehen. Sie wird deren Unterseite. Ganz unten auf <i>Hierher ziehen: Hauptebene</i> holst du sie wieder heraus.</li>
+  <li><b>Alle ein- oder ausklappen:</b> Rechtsklick in die linke Leiste.</li>
+</ul>
+<p>Keine Angst vor dem Umbenennen: Links auf die Seite passen sich automatisch an.</p>
+<h2>Löschen und zurückholen</h2>
+<p>Rechtsklick, <i>Löschen</i>. Hat die Seite Unterseiten, entscheidest du per Haken, ob sie mitgehen. Die Seite landet im Papierkorb unten links. Dort holst du sie mit <i>Wiederherstellen</i> zurück. Erst <i>Papierkorb leeren</i> löscht endgültig.</p>
+<h2>Vergessene Seiten</h2>
+<p>Im Menü „⋯“ listet <i>Seiten ohne Verknüpfung</i> alles auf, was nirgends hin verlinkt und von nirgends verlinkt wird. Ein guter Ort für den Frühjahrsputz.</p>
+
+<h1 id="k8">8 Aufgaben</h1>
+<p>Ein Plan ohne Aufgaben ist nur eine schöne Geschichte. Also: ran an die Arbeit.</p>
+<h2>Aufgaben direkt im Text</h2>
+<p>Schreibe im Gartenplan <i>Hochbeet bauen</i> in eine neue Zeile und drücke <kbd>Strg</kbd>+<kbd>Leertaste</kbd> (oder das Kästchen in der Leiste). Vor der Zeile erscheint ein Kästchen. Ein Klick darauf hakt die Aufgabe ab, noch ein Klick nimmt das zurück.</p>
+<p>Markierst du nur einen <b>Teil</b> einer Zeile, etwa „Schrauben besorgen“ mitten in einem Satz, bleibt der Satz stehen und darunter entsteht eine eigene Aufgabe mit diesem Text. So wird aus einem Gesprächsprotokoll im Handumdrehen eine Aufgabenliste.</p>
+<h2>Der Reiter „Aufgaben“</h2>
+<p>Klicke links auf <i>Aufgaben</i>. Hier stehen alle offenen Aufgaben aus <b>allen</b> Seiten beisammen. Du musst nie mehr suchen, wo du dir etwas notiert hast. Ein Klick auf den Text springt zur Seite, das Kästchen hakt auch dort ab.</p>
+<figure class="tall"><img src="manual/de-tasks.jpg" alt="Reiter Aufgaben"><figcaption>Oben ein Ordner, darunter alles aus deinen Seiten.</figcaption></figure>
+<p>Mit <i>Nach Datum</i> sortiert das Programm in „Überfällig“, „Heute“, „Morgen“, „Diese Woche“, „Später“ und „Ohne Datum“. <i>Nach Seite</i> gruppiert nach Herkunft. Der Haken bei <i>Erledigte</i> zeigt auch Abgehaktes.</p>
+<h2>Ordner für Aufgaben ohne eigene Seite</h2>
+<p>„Milch kaufen“ braucht keine Gartenseite. Klicke auf <i>Neuer Ordner</i>, nenne ihn <i>Einkauf</i> und tippe in das Feld darunter eine Aufgabe nach der anderen, jeweils mit <kbd>Enter</kbd>. Ein Klick auf den Ordnernamen klappt ihn zu. Per Rechtsklick kannst du ihn umbenennen, löschen oder als Seite öffnen.</p>
+<p>Auch eine Aufgabe aus einer Seite lässt sich einsortieren: Ziehe sie mit der Maus auf einen Ordner oder wähle ihn per Rechtsklick. Sie <b>bleibt auf ihrer Seite</b> und erscheint zusätzlich im Ordner, mit dem Seitennamen darunter. In der Zeile steht dann ein kleiner Vermerk wie <code>[o: Einkauf]</code>. Es ist dieselbe Aufgabe: Abhaken an einer Stelle gilt für beide. <i>Aus Ordner nehmen</i> im Rechtsklick-Menü entfernt den Vermerk. Nur Aufgaben, die du direkt in einem Ordner angelegt hast, ziehen beim Verschieben wirklich um.</p>
+<h2>Wie lange dauert das?</h2>
+<p>Unter jeder Aufgabe steht <i>+ Größe</i>. Wähle <b>klein</b> (1–2 h), <b>mittel</b> (4 h) oder <b>groß</b> (8–16 h). Das ist eine grobe Schätzung, keine Stechuhr. Richtig nützlich wird sie auf dem Board.</p>
+<figure class="tall"><img src="manual/de-size.jpg" alt="Auswahl der Größe einer Aufgabe"><figcaption>Drei Größen genügen.</figcaption></figure>
+<h2>Bis wann?</h2>
+<p><i>+ Datum</i> öffnet den Kalender deines Systems. Oder du klickst im Text in die Aufgabenzeile und drückst <kbd>Strg</kbd>+<kbd>J</kbd>: Dann wählst du zwischen <i>Heute</i>, <i>Morgen</i>, <i>In einer Woche</i> und <i>Datum wählen</i>. Überfällige Termine fallen farblich auf.</p>
+<h2>Immer wieder dasselbe</h2>
+<p>Der Rasen wächst leider jede Woche nach. Schreibe das Datum und die Wiederholung an die Aufgabe (am einfachsten in der Quelltextansicht mit <kbd>Strg</kbd>+<kbd>E</kbd>):</p>
+<p><code>- [ ] Rasen mähen [d: 2027-04-03] [r: wöchentlich]</code></p>
+<p>Hakst du sie ab, bleibt sie offen und das Datum springt auf den nächsten Termin. Möglich sind <code>täglich</code>, <code>werktäglich</code>, <code>wöchentlich</code>, <code>monatlich</code>, <code>jährlich</code> oder Abstände wie <code>3d</code> (Tage), <code>2w</code> (Wochen), <code>1m</code> (Monat) und <code>1y</code> (Jahr). Wichtig: Die Wiederholung braucht ein Datum mit <code>[d: …]</code>.</p>
+
+<h1 id="k9">9 Der Kalender</h1>
+<p>Im Reiter <i>Kalender</i> siehst du einen Monat. Ein Punkt unter einem Tag heißt: Da ist etwas. Mit den Pfeilen blätterst du.</p>
+<figure class="tall"><img src="manual/de-calendar.jpg" alt="Monatskalender mit markierten Tagen"><figcaption>Punkte zeigen Termine und fällige Aufgaben.</figcaption></figure>
+<p>Klicke einen Tag an. Darunter erscheinen seine Aufgaben und alle Textstellen mit diesem Datum. In das Feld <i>Aufgabe für diesen Tag</i> tippst du gleich eine neue und drückst <kbd>Enter</kbd>. Sie landet im Aufgabenordner <i>Allgemein</i>.</p>
+<h2>Termine ohne Kästchen</h2>
+<p>Nicht alles muss man abhaken. Schreibst du <code>Pflanzenmarkt [t: 17.04.2027]</code> auf eine Seite, steht der Satz an diesem Tag im Kalender. Am bequemsten setzt du das Datum mit <kbd>Strg</kbd>+<kbd>J</kbd>, dann tippt sich die Klammer von selbst.</p>
+
+<h1 id="k10">10 Das Board</h1>
+<p>Manche Dinge muss man sehen, um sie zu planen. Das Board ist eine große freie Fläche: Zettel drauf, hin- und herschieben, Pfeile ziehen. Öffne es oben rechts mit <i>Board</i>. Beim ersten Mal fragt das Programm nach einem Namen. Mit <i>Schließen</i> oder <kbd>Esc</kbd> kommst du zurück zu deinen Seiten.</p>
+<figure><img src="manual/de-board.jpg" alt="Board mit drei Spalten und verbundenen Karten"><figcaption>Offen, In Arbeit, Fertig.</figcaption></figure>
+<h2>Spalten und Karten anlegen</h2>
+<ol class="steps">
+  <li>Klicke dreimal auf <i>Spalte</i> und nenne sie <i>Offen</i>, <i>In Arbeit</i> und <i>Fertig</i>. <kbd>Enter</kbd> schließt die Eingabe ab.</li>
+  <li>Mache einen Doppelklick in die Spalte <i>Offen</i>: eine neue Karte. Schreibe <i>Fläche ausmessen</i> und drücke <kbd>Enter</kbd>. Für eine zweite Zeile auf der Karte nimmst du <kbd>Umschalt</kbd>+<kbd>Enter</kbd>.</li>
+  <li>Ziehe Karten dorthin, wo sie gerade stehen. Die Zahl im Spaltenkopf zählt mit.</li>
+</ol>
+<p>Zum Umbenennen genügt ein Doppelklick (oder <kbd>F2</kbd> oder der Stift). Die Ecke unten rechts verändert die Größe, der Knopf <i>Farbe</i> färbt die angeklickte Karte oder Spalte. Ziehst du die leere Fläche, verschiebst du den ganzen Ausschnitt.</p>
+<p>Jede Spalte trägt den Schalter <i>mit Karten</i> oder <i>ohne Karten</i>. Er legt fest, ob ihre Karten mitwandern, wenn du die Spalte verschiebst. Hältst du dabei <kbd>Umschalt</kbd>, gilt einmal das Gegenteil.</p>
+<h2>Verbinden: was kommt wonach?</h2>
+<p>Fahre über eine Karte: Am Rand sitzen grüne Punkte. Ziehe einen davon auf eine andere Karte und ein Pfeil entsteht. Er bedeutet: <b>erst das eine, dann das andere</b>. Alternativ klickst du die erste Karte an und die zweite mit gehaltener <kbd>Umschalt</kbd>-Taste.</p>
+<h2>Die Summen</h2>
+<p>Gib den Karten über das Uhrensymbol eine Größe. Am Ende jeder Kette rechnet Lacuna Notes zusammen:</p>
+<ul>
+  <li><b>Σ 6–8 h:</b> alle Arbeit, die zu diesem Ziel führt, addiert.</li>
+  <li><b>längster Weg:</b> die längste Kette hintereinander. So lange dauert es, wenn Parallele gleichzeitig erledigt werden.</li>
+  <li><b>ohne Größe:</b> So viele Karten fehlen noch in der Rechnung.</li>
+</ul>
+<p>Erledigtes zählt nicht mehr mit. Du siehst also, was <b>noch</b> vor dir liegt.</p>
+<figure><img src="manual/de-boardsum.jpg" alt="Angeklickte Verbindung mit gelbem und rotem Knopf, darunter die Summe"><figcaption>Eine angeklickte Linie zeigt zwei Knöpfe.</figcaption></figure>
+<p>Klickst du auf eine Linie, erscheinen zwei Knöpfe. Das <b>rote ✕</b> löscht die Verbindung. Der <b>gelbe Strich</b> behält den Pfeil, rechnet aber an dieser Stelle nicht weiter. Das hilft, wenn etwa zwei Bauabschnitte zusammenhängen, du sie jedoch getrennt schätzen willst.</p>
+<h2>Board und Aufgaben arbeiten zusammen</h2>
+<ul>
+  <li><b>Aufgabe holen</b> zeigt alle offenen Aufgaben aus deinen Seiten und Ordnern. Ein Klick legt sie als Karte ab.</li>
+  <li>Eine solche Karte hat ein <b>Kästchen</b>. Hakst du es ab, ist die Aufgabe auch in der Notiz erledigt. Änderst du den Text auf der Karte, ändert er sich ebenfalls dort.</li>
+  <li>Eine frei erfundene Karte wird mit dem <b>Kästchensymbol</b> am Kartenrand zur echten Aufgabe. Gibt es Aufgabenordner, fragt das Programm, in welchen.</li>
+  <li>Das <b>Kalendersymbol</b> gibt der Karte ein Datum. Damit wird sie zur Aufgabe und erscheint im Kalender.</li>
+  <li>Steht <code>[[Materialliste]]</code> auf einer Karte, öffnet der Pfeil ↗ die Seite.</li>
+</ul>
+<h2>Aufräumen</h2>
+<p>Karte anklicken und <kbd>Entf</kbd> drücken. War es eine Aufgabe, bleibt sie in der Notiz erhalten. Über die Auswahlliste oben wechselst du zwischen Boards, <i>Neues Board</i> legt eines an. <i>Board löschen</i> verschiebt es in den Ordner <code>.lacuna-notes-trash/boards</code> deines Notizbuchs.</p>
+
+<h1 id="k11">11 Wiederfinden</h1>
+<h2>Schnell zu einer Seite</h2>
+<p><kbd>Strg</kbd>+<kbd>P</kbd>, ein paar Buchstaben, <kbd>Enter</kbd>. Schneller geht es nicht. Beginnst du die Eingabe mit <code>&gt;</code> (oder drückst <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd>), suchst du statt Seiten nach <b>Befehlen</b>, etwa „Exportieren“ oder „Design: dunkel“.</p>
+<h2>Alles durchsuchen</h2>
+<p>Das Suchfeld links (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd>) durchsucht den Inhalt sämtlicher Seiten. Unter jedem Treffer stehen die passenden Zeilen und ein Klick springt genau dorthin. Mehrere Wörter müssen alle vorkommen.</p>
+<figure class="tall"><img src="manual/de-search.jpg" alt="Suchergebnisse in der linken Leiste"><figcaption>Treffer mit den passenden Zeilen.</figcaption></figure>
+<table>
+  <tr><th style="width:34%">Du tippst</th><th>Du findest</th></tr>
+  <tr><td><code>erde holz</code></td><td>Seiten mit beiden Wörtern</td></tr>
+  <tr><td><code>"60 Schrauben"</code></td><td>genau diese Wortfolge</td></tr>
+  <tr><td><code>garten -tomaten</code></td><td>„garten“, aber ohne „tomaten“</td></tr>
+  <tr><td><code>#einkauf</code></td><td>Seiten mit diesem Tag</td></tr>
+  <tr><td><code>hat:offen</code></td><td>offene Aufgaben (auch <code>hat:erledigt</code>, <code>hat:bild</code>, <code>hat:link</code>)</td></tr>
+  <tr><td><code>datum:woche</code></td><td>Termine dieser Woche (auch <code>heute</code>, <code>morgen</code>, <code>monat</code>, <code>2027-03</code>)</td></tr>
+  <tr><td><code>in:Gartenplan</code></td><td>nur diese Seite und ihre Unterseiten</td></tr>
+  <tr><td><code>geändert:7t</code></td><td>in den letzten sieben Tagen geändert</td></tr>
+</table>
+
+<h1 id="k12">12 Vorlagen und schnelle Notizen</h1>
+<h2>Vorlagen: nie wieder bei null anfangen</h2>
+<p>Schreibst du öfter dasselbe Gerüst, etwa für Besprechungen, mache eine Vorlage daraus. Drücke <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>T</kbd>. Gibt es noch keine, legt <i>Beispiel-Vorlagen anlegen</i> drei an: Besprechung, Projektstart und Tagesplan. Wähle eine, gib der neuen Seite einen Namen und klicke auf <i>Anlegen</i>.</p>
+<figure><img src="manual/de-template.jpg" alt="Fenster Neue Seite aus Vorlage"><figcaption>Vorlage wählen, Namen eingeben, fertig.</figcaption></figure>
+<p>Eigene Vorlagen sind ganz normale Seiten unterhalb von <code>Vorlagen</code>, zum Beispiel <code>Vorlagen:Gießplan</code>. Platzhalter füllt das Programm beim Anlegen aus:</p>
+<table>
+  <tr><th style="width:34%">Platzhalter</th><th>wird zu</th></tr>
+  <tr><td><code>{{titel}}</code></td><td>dem Namen der neuen Seite</td></tr>
+  <tr><td><code>{{datum}}</code>, <code>{{iso}}</code></td><td>17.04.2027 oder 2027-04-17</td></tr>
+  <tr><td><code>{{wochentag}}</code>, <code>{{uhrzeit}}</code></td><td>Samstag, 10:30</td></tr>
+  <tr><td><code>{{kalender}}</code></td><td>ein Kalendereintrag für heute</td></tr>
+</table>
+<p>Die erste große Überschrift der Vorlage wird durch den Seitennamen ersetzt.</p>
+<h2>Die Inbox: erst notieren, später sortieren</h2>
+<p>Mitten in der Arbeit fällt dir ein, dass der Gartenschlauch ein Loch hat. Öffne das Menü „⋯“, wähle <i>Schnell notieren</i>, tippe den Gedanken ein und klicke auf <i>In die Inbox</i>. Deine aktuelle Seite bleibt, wo sie ist.</p>
+<p>Unten links zeigt das Inbox-Symbol, wie viel dort wartet. Klicke darauf, gib zu jedem Eintrag eine Zielseite ein und wähle <i>Einsortieren</i>. Der Text wird an diese Seite angehängt. Das Papierkorbsymbol verwirft ihn.</p>
+
+<h1 id="k13">13 Nichts geht verloren</h1>
+<p>Versehentlich den halben Plan gelöscht? Zuerst tief durchatmen, dann <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>H</kbd> (oder Menü „⋯“, <i>Versionsverlauf</i>).</p>
+<figure><img src="manual/de-history.jpg" alt="Versionsverlauf mit farbig markierten Änderungen"><figcaption>Grün kam seitdem dazu, rot durchgestrichen wurde entfernt.</figcaption></figure>
+<p>Links wählst du einen früheren Stand, rechts siehst du die Unterschiede zur heutigen Seite. <i>Diesen Stand wiederherstellen</i> holt ihn zurück. Der jetzige Stand bleibt dabei im Verlauf, du kannst also auch das wieder rückgängig machen.</p>
+<p>Ein neuer Stand entsteht beim Speichern, höchstens alle fünf Minuten. Pro Seite bleiben die letzten 30 erhalten. Für echte Sicherheit kopierst du ab und zu den ganzen Ordner des Notizbuchs auf einen zweiten Datenträger.</p>
+
+<h1 id="k14">14 Notizbücher und mehrere Rechner</h1>
+<p>Arbeit und Garten sollen sich nicht vermischen? Lege zwei Notizbücher an. Jedes hat eigene Seiten, Aufgaben, Termine und Boards.</p>
+<figure class="tall"><img src="manual/de-notebook.jpg" alt="Menü am Namen des Notizbuchs"><figcaption>Ein Klick auf den Namen oben links.</figcaption></figure>
+<ul>
+  <li><b>Neues Notizbuch:</b> Name eingeben, Speicherort wählen, fertig.</li>
+  <li><b>Notizbuch öffnen:</b> einen vorhandenen Ordner auswählen.</li>
+  <li><b>Wechseln:</b> den Namen in der Liste anklicken.</li>
+  <li><b>Dieses Notizbuch löschen:</b> Du entscheidest, ob der Ordner in den Papierkorb des Computers wandert oder nur aus der Liste verschwindet. Zum Löschen tippst du zur Bestätigung den Namen ein.</li>
+</ul>
+<h2>Auf zwei Rechnern arbeiten</h2>
+<p>Lacuna Notes hat keinen eigenen Abgleich und das ist Absicht. Lege dein Notizbuch in einen Ordner, den OneDrive, Google Drive, Nextcloud oder Dropbox ohnehin synchronisiert. Auf dem zweiten Rechner öffnest du denselben Ordner.</p>
+<p>Ändern zwei Geräte dieselbe Seite, meldet sich das Programm und zeigt beide Fassungen: <i>Meine Version behalten</i>, <i>Externe Version laden</i> oder <i>Beide behalten</i>. Im Zweifel nimmst du „Beide“ und vergleichst in Ruhe.</p>
+<h2>Zusammen mit Lacuna Agent</h2>
+<p>Trage in <a href="https://github.com/Odnar-Lab/lacuna-agent">Lacuna Agent</a> den Notizbuch-Ordner unter <i>Weitere freigegebene Ordner</i> ein. Dann kann dein KI-Modell die Seiten lesen und schreiben. Lacuna Notes zeigt Änderungen nach wenigen Sekunden.</p>
+
+<h1 id="k15">15 Umziehen: Import und Export</h1>
+<h2>Notizen mitbringen</h2>
+<p>Klicke auf den Namen des Notizbuchs und dann auf <i>Notizen importieren</i>. Deine Originale werden nur gelesen und bleiben unverändert.</p>
+<figure><img src="manual/de-import.jpg" alt="Fenster Notizen importieren"><figcaption>Woher kommen die Notizen?</figcaption></figure>
+<ol class="steps">
+  <li>Wähle die Quelle: Markdown-Ordner oder ZIP (auch Obsidian und Joplin), Word, LibreOffice, HTML, Text oder ein langes Dokument, das nach Überschriften in Seiten zerlegt werden soll. Für Joplin exportierst du dort vorher als „MD – Markdown“.</li>
+  <li>Wähle den Ordner oder die Datei. Eine Vorschau nennt die Anzahl der Seiten.</li>
+  <li>Entscheide: <i>als neues Notizbuch</i> oder in das aktuelle. Im aktuellen landen die Seiten unter einer eigenen Oberseite und überschreiben nichts.</li>
+  <li>Klicke auf <i>Importieren</i> und lies den kurzen Bericht.</li>
+</ol>
+<p>Übernommen werden Überschriften, Fett, Kursiv, Listen, Tabellen, Links, Bilder, Farben, Fußnoten, Kommentare, Textfelder (als Zitat) und Zeichnungen (als Bild). Schriftarten nicht. Für Zeichnungen muss LibreOffice installiert sein, sonst bleibt nur ihr Text. Diagramme aus Tabellenwerten und SmartArt fehlen.</p>
+<div class="box"><b>Tipp</b>Aufgaben und Boards gehören zum Notizbuch. Soll der Import frisch beginnen, wähle „als neues Notizbuch“.</div>
+<h2>Notizen mitnehmen</h2>
+<p>Menü „⋯“, <i>Alles exportieren</i>. Aus dem ganzen Notizbuch wird eine einzige Datei:</p>
+<ul>
+  <li><b>Word (.docx)</b> oder <b>LibreOffice (.odt):</b> Speicherort wählen, fertig. Der Seitenbaum wird zur Überschriftenstruktur.</li>
+  <li><b>PDF:</b> Es öffnet sich eine Druckansicht. Klicke auf <i>Drucken / Als PDF speichern</i> und wähle als Drucker „Als PDF speichern“.</li>
+</ul>
+<p>Vorlagen werden nicht mit exportiert und zusätzliche Leerzeilen fallen weg.</p>
+
+<h1 id="k16">16 Einstellungen</h1>
+<p>Das Symbol mit den Reglern unten links.</p>
+<figure><img src="manual/de-settings.jpg" alt="Fenster Einstellungen"><figcaption>Alles auf einen Blick.</figcaption></figure>
+<ul>
+  <li><b>Design:</b> hell, dunkel oder wie dein System.</li>
+  <li><b>Akzentfarbe:</b> Grün, Blau, Orange, Rot, Gold oder deine eigene.</li>
+  <li><b>Schriftgröße</b> und <b>Editor-Schrift</b> (proportional oder Festbreite).</li>
+  <li><b>Sprache:</b> Deutsch oder Englisch.</li>
+  <li><b>Nach Updates suchen:</b> fragt nur auf Klick bei api.github.com nach und installiert nichts. GitHub sieht dabei deine IP-Adresse. Gibt es Neues, lädst du die ZIP herunter und ersetzt den Programmordner. Deine Notizbücher liegen woanders und bleiben unberührt.</li>
+</ul>
+
+<h1 id="k17">17 Sicherheit und deine Daten</h1>
+<table>
+  <tr><th style="width:34%">Was</th><th>Wo es liegt</th></tr>
+  <tr><td>Seiten</td><td>im Notizbuch-Ordner als <code>.md</code>-Dateien</td></tr>
+  <tr><td>Boards</td><td>im Unterordner <code>Boards</code></td></tr>
+  <tr><td>Gelöschtes</td><td><code>.lacuna-notes-trash</code></td></tr>
+  <tr><td>Frühere Stände</td><td><code>.lacuna-notes-history</code></td></tr>
+</table>
+<ul>
+  <li>Die Oberfläche ist nur auf deinem Rechner erreichbar und durch einen geheimen Schlüssel geschützt.</li>
+  <li>Ein Klick auf einen Anhang öffnet nur harmlose Arten (Bilder, PDF, Text, Office ohne Makros, Audio, Video). Bei allem anderen zeigt sich nur der Ordner.</li>
+  <li>Geöffnet werden nur Internetadressen mit <code>http</code> oder <code>https</code>. Das Ziel ist beim Darüberfahren sichtbar.</li>
+  <li>Sammelordner wie <i>Dokumente</i>, <i>Desktop</i> oder <i>Downloads</i> können selbst kein Notizbuch sein. Nimm einen Unterordner.</li>
+</ul>
+<div class="box warn"><b>Nicht verschlüsselt</b>Deine Seiten sind lesbare Textdateien. Wer an deinen Rechner oder deinen Cloud-Ordner kommt, kann sie lesen. Passwörter und PINs gehören nicht hinein.</div>
+
+<h1 id="k18">18 Wenn etwas klemmt</h1>
+<table>
+  <tr><th style="width:40%">Problem</th><th>Lösung</th></tr>
+  <tr><td>Beim Doppelklick passiert nichts oder Windows fragt, womit die Datei geöffnet werden soll.</td><td>Python fehlt. Siehe Kapitel 2.</td></tr>
+  <tr><td>Es öffnet sich ein normaler Browser-Tab.</td><td>Chrome oder Chromium ist nicht installiert. Alles funktioniert trotzdem.</td></tr>
+  <tr><td>Die Anzeige wirkt veraltet oder leer.</td><td><kbd>F5</kbd> drücken. Sonst Fenster schließen und neu starten.</td></tr>
+  <tr><td>Ein Knopf für Farbe oder Link meldet „Erst Text markieren“.</td><td>Markiere zuerst ein Wort.</td></tr>
+  <tr><td>Ein Notizbuch fehlt in der Liste.</td><td>Der Ordner wurde verschoben. Öffne ihn über <i>Notizbuch öffnen</i>.</td></tr>
+  <tr><td>Eine Seite ist verschwunden.</td><td>Papierkorb unten links oder Versionsverlauf.</td></tr>
+  <tr><td>Meine Vorlage erscheint nicht.</td><td>Sie muss direkt unter der Seite <code>Vorlagen</code> liegen.</td></tr>
+  <tr><td>Das Symbol in der Taskleiste ist alt.</td><td>Angeheftetes Symbol lösen und neu anheften.</td></tr>
+</table>
+
+<h1 id="k19">19 Zum Nachschlagen</h1>
+<p>Auf dem Mac nimmst du <kbd>Cmd</kbd> statt <kbd>Strg</kbd>. In der App zeigt <kbd>F1</kbd> eine Kurzanleitung.</p>
+<table>
+  <tr><th style="width:36%">Taste</th><th>Wirkung</th></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>N</kbd></td><td>neue Seite</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>N</kbd></td><td>neue Unterseite</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>P</kbd></td><td>Seite öffnen</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd></td><td>Befehle suchen</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd></td><td>alles durchsuchen</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>S</kbd></td><td>sofort speichern</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>E</kbd></td><td>Quelltext ein/aus</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>B</kbd>, <kbd>Strg</kbd>+<kbd>I</kbd></td><td>fett, kursiv</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>X</kbd></td><td>durchgestrichen</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>L</kbd></td><td>Link auf eine Seite</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>K</kbd></td><td>Link ins Internet</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>Leertaste</kbd></td><td>Aufgabe anlegen oder abhaken</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>J</kbd></td><td>Datum einfügen</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>T</kbd></td><td>neue Seite aus Vorlage</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>H</kbd></td><td>Versionsverlauf</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>B</kbd></td><td>rechte Leiste ein/aus</td></tr>
+  <tr><td><kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd></td><td>zurück, vor</td></tr>
+  <tr><td><kbd>F1</kbd>, <kbd>F2</kbd>, <kbd>F5</kbd></td><td>Anleitung, umbenennen, neu laden</td></tr>
+</table>
+<table>
+  <tr><th style="width:36%">In der Datei</th><th>Bedeutung</th></tr>
+  <tr><td><code># Text</code>, <code>## Text</code></td><td>Überschrift 1, 2</td></tr>
+  <tr><td><code>[[Seite]]</code></td><td>Link auf eine Seite</td></tr>
+  <tr><td><code>[[Seite|anderer Text]]</code></td><td>Link mit eigenem Text</td></tr>
+  <tr><td><code>#wort</code></td><td>Tag</td></tr>
+  <tr><td><code>- [ ] Text</code>, <code>- [x] Text</code></td><td>offene, erledigte Aufgabe</td></tr>
+  <tr><td><code>[d: 2027-04-03]</code></td><td>fällig am</td></tr>
+  <tr><td><code>[t: 03.04.2027]</code></td><td>Datum für den Kalender (bei Aufgaben: fällig am)</td></tr>
+  <tr><td><code>[r: wöchentlich]</code>, <code>[r: 2w]</code></td><td>Wiederholung</td></tr>
+  <tr><td><code>[g: klein]</code>, <code>[g: mittel]</code>, <code>[g: groß]</code></td><td>Größe</td></tr>
+  <tr><td><code>[o: Ordner]</code></td><td>erscheint im Aufgabenordner</td></tr>
+</table>
+<p>Die Wörter in eckigen Klammern und die Suchfilter bleiben auch in der englischen Oberfläche deutsch.</p>
+
+</body></html>
