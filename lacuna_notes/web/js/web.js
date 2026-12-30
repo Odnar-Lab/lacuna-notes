@@ -27,7 +27,7 @@
   window.electron = {
     async invoke(channel, payload) {
       if (channel === 'open:external') {
-        if (/^(https?|mailto):/i.test(payload)) window.open(payload, '_blank', 'noopener,noreferrer');
+        if (/^https?:/i.test(payload)) await post('/api/' + channel, payload); // öffnet im Standardbrowser
         return;
       }
       if (channel === 'app:closeNow') return;
@@ -45,6 +45,11 @@
       return () => (listeners[channel] = listeners[channel].filter((x) => x !== fn));
     },
   };
+
+  // Kein Link darf das Programmfenster selbst auf eine andere Seite schicken
+  for (const type of ['click', 'auxclick']) {
+    document.addEventListener(type, (e) => e.target.closest && e.target.closest('a[href], area[href]') && e.preventDefault(), true);
+  }
 
   // Änderungen von außen abholen
   setInterval(() => post('/api/events').then((diff) => diff && emit('index-changed', diff)).catch(() => {}), 4000);

@@ -9,16 +9,18 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import threading
 import time
 import webbrowser
 from datetime import date
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import __version__, importers, md, office
+from . import __version__, importers, md, office, updates
 from . import parse as P
 from .notebook import BOARD_DIR, Fail, Notebook, atomic_write
 
@@ -28,10 +30,13 @@ MAX_BODY = 80_000_000
 IDLE_EXIT = 600
 PROVIDERS = (("OneDrive", r"^OneDrive"), ("Google Drive", r"^(Google ?Drive|Meine Ablage|My Drive|Mein Laufwerk)"), ("Dropbox", r"^Dropbox"),
              ("Nextcloud", r"^Nextcloud"), ("iCloud Drive", r"^iCloud ?Drive"))
-RISKY = re.compile(r"\.(exe|com|bat|cmd|msi|msp|scr|pif|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|cpl|lnk|url|reg|dll|jar|sh|bash|run|bin|appimage|desktop|app|command|workflow|py|pyw|pl|rb|php|iso|dmg|pkg|deb|rpm|apk|msix|appx|scf|inf|gadget|chm)[. ]*$", re.I)
+# Nur diese Arten werden direkt geöffnet, sonst wird der Ordner gezeigt
+OPENABLE = {"png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "tif", "tiff", "heic", "pdf", "txt", "md", "markdown", "rtf",
+            "docx", "xlsx", "pptx", "odt", "ods", "odp", "mp3", "wav", "ogg", "m4a", "flac", "mp4", "webm", "mov", "mkv"}
+PERSONAL = {"documents", "dokumente", "desktop", "downloads", "pictures", "bilder", "music", "musik", "videos", "appdata"}
 INLINE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/avif", "image/svg+xml", "application/pdf", "audio/mpeg", "audio/wav", "video/mp4"}
 DEFAULTS = {"theme": "system", "view": "live", "panel": True, "panelTab": "links", "sidebarTab": "pages", "sidebarWidth": 280,
-            "fontSize": 15, "recent": [], "lastNotebook": None, "lang": "de"}
+            "fontSize": 15, "accent": "", "recent": [], "lastNotebook": None, "lang": "de"}
 PROTECTED = {"recent", "lastNotebook"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; "
        "connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -43,6 +48,15 @@ def detect_provider(root):
             if re.match(pattern, part, re.I):
                 return name
     return None
+
+
+def too_broad(root):
+    """Laufwerk, Benutzerordner oder ein Sammelordner wie „Dokumente“: nie ein Notizbuch."""
+    root, home = Path(root).resolve(), Path.home().resolve()
+    if root == Path(root.anchor) or root == home or root in home.parents:
+        return True
+    cloud = lambda p: p.parent == home and bool(detect_provider(p.name))
+    return cloud(root) or (root.name.lower() in PERSONAL and (root.parent == home or cloud(root.parent)))
 
 
 def data_home():
@@ -104,6 +118,9 @@ class App:
         self.dialog = dialog
         self.lock = threading.RLock()
         self.token = secrets.token_urlsafe(24)
+        self.ticket = secrets.token_urlsafe(24)  # steht in der Startadresse und gilt nur einmal
+        # eigener Name je Start: Cookies gelten je Name, nicht je Port
+        self.host = f"ln-{secrets.token_hex(8)}.localhost"
         self.last_scan = 0.0
         self.last_request = time.time()
 
@@ -116,6 +133,8 @@ class App:
         return {"root": str(self.nb.root), "name": self.nb.name, "provider": detect_provider(self.nb.root), "warning": None, "direct": False}
 
     def open_notebook(self, root):
+        if too_broad(root):
+            raise Fail("Dieser Ordner ist zu allgemein. Bitte einen eigenen Unterordner für das Notizbuch wählen.")
         self.nb = Notebook.open(root)
         info = self.info()
         recent = [r for r in self.settings["recent"] if r["root"] != info["root"]]
@@ -194,6 +213,8 @@ class App:
         if not name or not a.get("location"):
             raise Fail("Bitte Name und Speicherort angeben")
         root = Path(a["location"]) / P.sanitize_name(name)
+        if too_broad(root):
+            raise Fail("Bitte einen anderen Namen oder Speicherort wählen.")
         if root.exists() and any(root.iterdir()) and not Notebook.is_notebook(root):
             raise Fail(f"Der Ordner „{root}“ existiert bereits und ist nicht leer")
         Notebook.create(root, name)
@@ -210,6 +231,8 @@ class App:
             raise Fail("Nur bekannte Notizbücher können gelöscht werden.")
         was_open = bool(self.nb) and str(self.nb.root) == root
         if mode == "trash":
+            if too_broad(root):
+                raise Fail("Dieser Ordner ist zu allgemein und wird nicht gelöscht. Er lässt sich nur aus der Liste entfernen.")
             recycle(Path(root))
         if was_open:
             self.nb = None
@@ -287,8 +310,7 @@ class App:
         path = self.need().abs(rel)
         if not path.is_file():
             raise Fail("Datei nicht gefunden")
-        # Ausführbares wird nie gestartet, nur der Ordner gezeigt
-        open_path(path.parent if RISKY.search(path.name) else path)
+        open_path(path if path.resolve().suffix.lower()[1:] in OPENABLE and path.suffix.lower()[1:] in OPENABLE else path.parent)
 
     def c_search_query(self, query):
         return self.need().search(query)
@@ -311,8 +333,27 @@ class App:
     def c_journal_addtask(self, a):
         return self.need().add_day_task(a["iso"], a["text"])
 
+    def c_task_add(self, a):
+        return self.need().add_task(a["id"], a.get("text"))
+
+    def c_task_setsize(self, a):
+        return self.need().set_task_size(a["id"], a["line"], a.get("text"), a.get("size") or "")
+
+    def c_task_move(self, a):
+        return self.need().move_task(a["id"], a["line"], a.get("text"), a["target"])
+
     def c_task_setdue(self, a):
         return self.need().set_task_due(a["id"], a["line"], a.get("text"), a.get("due"))
+
+    def c_task_settext(self, a):
+        return self.need().set_task_text(a["id"], a["line"], a.get("text"), a.get("value"))
+
+    def c_update_check(self, _):
+        return updates.check()
+
+    def c_update_open(self, _):
+        webbrowser.open(updates.PAGE)  # feste Adresse, nichts aus der Oberfläche
+        return True
 
     def c_help_manual(self, _):
         lang = "en" if self.settings.get("lang") == "en" else "de"
@@ -437,8 +478,25 @@ class App:
         if not path.is_file():
             return {"cards": [], "links": [], "hash": None}
         raw = path.read_text("utf-8")
-        data = json.loads(raw)
-        return {"cards": data.get("cards", []), "links": data.get("links", []), "hash": P_hash(raw)}
+        cards, links = clean_board(json.loads(raw))
+        return {"cards": cards, "links": links, "hash": P_hash(raw)}
+
+    def c_open_external(self, url):
+        """Nur Webadressen, im Standardbrowser des Rechners."""
+        if not re.fullmatch(r"(?i)https?://[^\s\"<>\\]+", str(url or "")):
+            raise Fail("Diese Adresse wird nicht geöffnet.")
+        webbrowser.open(url)
+        return {"ok": True}
+
+    def c_board_delete(self, name):
+        """In den Papierkorb, nicht endgültig."""
+        path = self.board_path(name)
+        if not path.is_file():
+            return {"ok": False}
+        folder = self.need()._trash("boards")
+        folder.mkdir(parents=True, exist_ok=True)
+        os.replace(path, folder / f"{datetime.now():%Y%m%d-%H%M%S}-{path.name}")
+        return {"ok": True}
 
     def c_board_write(self, a):
         path = self.board_path(a["name"])
@@ -450,6 +508,35 @@ class App:
         return {"hash": P_hash(raw)}
 
 
+def clean_board(data):
+    """Board-Dateien können von außen kommen: nur Bekanntes mit passendem Typ übernehmen."""
+    data = data if isinstance(data, dict) else {}
+    number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and -1e6 < v < 1e6
+    cards = []
+    for c in data.get("cards") if isinstance(data.get("cards"), list) else []:
+        if not (isinstance(c, dict) and isinstance(c.get("id"), str) and number(c.get("x")) and number(c.get("y"))):
+            continue
+        out = {"id": c["id"], "x": c["x"], "y": c["y"], "text": c["text"] if isinstance(c.get("text"), str) else ""}
+        out.update({k: c[k] for k in ("w", "h", "tone") if number(c.get(k))})
+        if c.get("kind") == "column":
+            out["kind"] = "column"
+        if isinstance(c.get("color"), str) and re.fullmatch(r"[a-z]{0,20}", c["color"]):
+            out["color"] = c["color"]
+        if c.get("size") in ("klein", "mittel", "groß"):
+            out["size"] = c["size"]
+        if c.get("alone") is True:
+            out["alone"] = True
+        t = c.get("task")
+        if isinstance(t, dict) and isinstance(t.get("page"), str) and isinstance(t.get("core"), str) and number(t.get("line")):
+            out["task"] = {"page": t["page"], "line": t["line"], "core": t["core"]}
+        cards.append(out)
+    ids = {c["id"] for c in cards}
+    links = [{"from": l["from"], "to": l["to"], **({"cut": True} if l.get("cut") is True else {})}
+             for l in (data.get("links") if isinstance(data.get("links"), list) else [])
+             if isinstance(l, dict) and l.get("from") in ids and l.get("to") in ids]
+    return cards, links
+
+
 def P_hash(text):
     from .notebook import sha
     return sha(text.replace("\r\n", "\n"))
@@ -458,6 +545,7 @@ def P_hash(text):
 class Handler(http.server.BaseHTTPRequestHandler):
     app = None
     server_version = "LacunaNotes"
+    timeout = 30
     sys_version = ""
 
     def log_message(self, *args):
@@ -483,7 +571,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def allowed_host(self):
         port = self.server.server_address[1]
-        return self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}")
+        return self.headers.get("Host") == f"{self.app.host}:{port}"
 
     def signed_in(self):
         name = f"ln{self.server.server_address[1]}="
@@ -497,8 +585,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self.allowed_host():
             return self.reply(403, b"Unzulaessiger Host")
         token = parse_qs(url.query).get("t", [""])[0]
-        if url.path == "/" and token and secrets.compare_digest(token, self.app.token):
-            cookie = f"ln{self.server.server_address[1]}={token}; HttpOnly; SameSite=Strict; Path=/"
+        if url.path == "/" and token and self.app.ticket and secrets.compare_digest(token, self.app.ticket):
+            self.app.ticket = None
+            cookie = f"ln{self.server.server_address[1]}={self.app.token}; HttpOnly; SameSite=Strict; Path=/"
             return self.reply(303, headers={"Location": "/", "Set-Cookie": cookie})
         if not self.signed_in():
             return self.reply(403, "Bitte Lacuna Notes über das Programm öffnen.".encode())
@@ -509,6 +598,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if url.path.startswith("/asset/"):
                 return self.asset(url.path[7:])
             rel = "index.html" if url.path == "/" else unquote(url.path[1:])
+            if "\\" in rel or ":" in rel or rel.startswith("/") or ".." in rel.split("/"):
+                return self.reply(404, b"nicht gefunden")
             path = (WEB / rel).resolve()
             if WEB not in path.parents or not path.is_file():
                 return self.reply(404, b"nicht gefunden")
@@ -535,7 +626,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         port = self.server.server_address[1]
         origin = self.headers.get("Origin")
         if (not self.allowed_host() or not self.signed_in() or self.headers.get("X-Lacuna") != "1"
-                or origin not in (None, f"http://127.0.0.1:{port}", f"http://localhost:{port}")):
+                or origin not in (None, f"http://{self.app.host}:{port}")):
             return self.reply(403, b"abgelehnt")
         length = int(self.headers.get("Content-Length") or 0)
         if not 0 <= length <= MAX_BODY:
@@ -556,11 +647,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.json({"ok": False, "error": f"Unerwarteter Fehler: {e}"})
 
 
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False  # sonst kann ein zweites Programm denselben Port belegen
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def make_server(app, port=0):
     handler = type("Bound", (Handler,), {"app": app})
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
-    server.daemon_threads = True
-    return server
+    return Server(("127.0.0.1", port), handler)
 
 
 def open_window(url):
@@ -586,7 +685,7 @@ def main(argv=None):
     app = App()
     app.start(args.notebook)
     server = make_server(app, args.port)
-    url = f"http://127.0.0.1:{server.server_address[1]}/?t={app.token}"
+    url = f"http://{app.host}:{server.server_address[1]}/?t={app.ticket}"
 
     def watch():
         while time.time() - app.last_request < IDLE_EXIT:

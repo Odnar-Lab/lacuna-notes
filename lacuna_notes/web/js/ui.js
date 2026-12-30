@@ -192,9 +192,15 @@ window.NW = window.NW || {};
 
   /* -------------------------------------------------------- Kontextmenü */
 
+  function swatch(colour) {
+    const el = h('span', { class: 'ic swatch' });
+    el.style.background = colour;
+    return el;
+  }
+
   function contextMenu(x, y, items) {
     closeContextMenu();
-    const menu = h('div', { class: 'ctx', role: 'menu' });
+    const menu = h('div', { class: 'ctx', role: 'menu', onmousedown: (e) => e.preventDefault() }); // Auswahl im Text behalten
     for (const it of items) {
       if (it === '-') {
         menu.append(h('div', { class: 'ctx-sep' }));
@@ -212,7 +218,7 @@ window.NW = window.NW || {};
               it.action();
             },
           },
-          it.icon ? iconEl(it.icon, 15) : h('span', { class: 'ic-gap' }),
+          it.swatch ? swatch(it.swatch) : it.icon ? iconEl(it.icon, 15) : h('span', { class: 'ic-gap' }),
           h('span', null, it.label),
           it.hint ? h('span', { class: 'ctx-hint' }, it.hint) : null
         )

@@ -115,10 +115,10 @@
 
   const WIKI_SRC = '\\[\\[([^\\[\\]\\n|]+?)(?:\\|([^\\[\\]\\n]*?))?\\]\\]';
   const TASK_RE = /^(\s*)(?:[-*+]|\d+[.)])\s+\[( |x|X)\]\s+(.*)$/;
-  const HEAD_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+  const HEAD_RE = /^(#{1,6})\s/;
   const TAG_RE_SRC = '(?<![\\p{L}\\p{N}_#@/&\\\\.])[#@]([\\p{L}][\\p{L}\\p{N}_/-]*)';
   // Wiederholung: [r: täglich | werktäglich | wöchentlich | monatlich | jährlich | 2w | 3d | 1m | 1y]
-  const RECUR_RE = /\[(?:r|wiederholt):\s*([^\]]+?)\s*\]/i;
+  const RECUR_RE = /\[(?:r|wiederholt):([^\]]{1,40})\]/i;
   function parseRecur(src) {
     const t = String(src || '').trim().toLowerCase();
     const named = { täglich: [1, 'd'], taeglich: [1, 'd'], werktäglich: [1, 'wd'], werktaeglich: [1, 'wd'], wöchentlich: [1, 'w'], woechentlich: [1, 'w'], monatlich: [1, 'm'], jährlich: [1, 'y'], jaehrlich: [1, 'y'] };
@@ -213,14 +213,14 @@
       }
 
       const hm = HEAD_RE.exec(ml);
-      if (hm) headings.push({ level: hm[1].length, text: oLines[i].replace(/^#{1,6}\s+/, '').replace(/\s*#*\s*$/, ''), line: i });
+      if (hm) headings.push({ level: hm[1].length, text: oLines[i].replace(/^#{1,6}\s+/, '').trimEnd().replace(/(?<!#)#+$/, '').trimEnd(), line: i });
 
       const tm = TASK_RE.exec(ml);
       if (tm) {
         const text = TASK_RE.exec(oLines[i])[3];
         const dm = DUE_RE.exec(text);
         const rm = RECUR_RE.exec(text);
-        tasks.push({ line: i, done: tm[2] !== ' ', text, due: dm ? dm[1] : null, recur: rm && parseRecur(rm[1]) ? rm[1].trim() : null });
+        tasks.push({ line: i, done: tm[2] !== ' ', text, due: (dm && dm[1]) || toIso((new RegExp(TDATE_SRC).exec(text) || [])[1] || '') || null, recur: rm && parseRecur(rm[1]) ? rm[1].trim() : null });
       }
 
       const forTags = ml

@@ -2,7 +2,8 @@
 
 Block:  {"t": "h", "level", "c"} | {"t": "p", "c"} | {"t": "list", "ordered", "items": [{"task", "blocks"}]}
         {"t": "code", "text"} | {"t": "quote", "blocks"} | {"t": "hr"} | {"t": "table", "rows"}
-Inline: {"text", "b", "i", "s", "code", "href"} | {"img", "alt"} | {"br": True}
+Inline: {"text", "b", "i", "s", "code", "href", "color", "bg"} | {"img", "alt"} | {"fn": Kennung} | {"br": True}
+Fußnote: {"t": "fn", "id", "c"}. Kennungen mit „k“ am Anfang sind Kommentare.
 """
 import html
 import re
@@ -10,24 +11,28 @@ import re
 from . import parse as P
 
 TEMPLATES = "Vorlagen"
+FOOT = re.compile(r"^\[\^([\w-]+)\]:\s?(.*)$")
 
 FLAGS = ("b", "i", "s")
 LIST = re.compile(r"^(\s*)([-*+]|\d{1,9}[.)])(\s+|$)(.*)$")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 HR = re.compile(r"^\s{0,3}([-*_])(\s*\1){2,}\s*$")
-TABLE_SEP = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
+TABLE_SEP = re.compile(r"^\s*(?:\|\s*)?:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$")
 INLINE = re.compile(
     r"(?P<esc>\\[\\`*_{}\[\]()#+\-.!|>~@<])"
-    r"|(?P<code>(?P<tick>`+)(?P<codetext>.+?)(?P=tick))"
+    r"|(?P<code>(?P<tick>`{1,8})(?P<codetext>.{1,4000}?)(?P=tick))"
+    r"|(?P<color><span style=\"color:\s*(?P<cval>#[0-9a-fA-F]{6});?\">(?P<ctext>.{0,4000}?)</span>)"
+    r"|(?P<mark><mark(?: style=\"background:\s*(?P<mval>#[0-9a-fA-F]{6});?\")?>(?P<mtext>.{0,4000}?)</mark>)"
+    r"|(?P<fn>\[\^(?P<fnid>[\w-]+)\])"
     r"|(?P<img>!\[(?P<alt>[^\]]*)\]\((?P<src>(?:[^()\s]|\([^()\s]*\))+)(?:\s+\"[^\"]*\")?\))"
     r"|(?P<wiki>\[\[(?P<target>[^\[\]\n|]+?)(?:\|(?P<label>[^\[\]\n]*?))?\]\])"
     r"|(?P<link>\[(?P<ltext>(?:\\.|[^\[\]\\])*)\]\((?P<href>(?:[^()\s]|\([^()\s]*\))+)(?:\s+\"[^\"]*\")?\))"
     r"|(?P<auto><(?P<url>(?:https?://|mailto:)[^>\s]+)>)"
-    r"|(?P<bi>\*\*\*(?=\S)(?P<bitext>.+?)(?<=\S)\*\*\*)"
-    r"|(?P<bold>(?:\*\*(?=\S)(?P<btext>.+?)(?<=\S)\*\*(?!\*))|(?:(?<!\w)__(?=\S)(?P<btext2>.+?)(?<=\S)__(?!\w)))"
-    r"|(?P<strike>~~(?=\S)(?P<stext>.+?)(?<=\S)~~)"
-    r"|(?P<em>(?:\*(?=[^\s*])(?P<itext>(?:\\.|\*\*.+?\*\*|[^*])+?)(?<=[^\s\\])\*(?!\*))|(?:(?<!\w)_(?=[^\s_])(?P<itext2>[^_]+?)(?<=\S)_(?!\w)))"
-    r"|(?P<br>(?: {2,}|\\)\n)"
+    r"|(?P<bi>\*\*\*(?=\S)(?P<bitext>.{1,4000}?)(?<=\S)\*\*\*)"
+    r"|(?P<bold>(?:\*\*(?=\S)(?P<btext>.{1,4000}?)(?<=\S)\*\*(?!\*))|(?:(?<!\w)__(?=\S)(?P<btext2>.{1,4000}?)(?<=\S)__(?!\w)))"
+    r"|(?P<strike>~~(?=\S)(?P<stext>.{1,4000}?)(?<=\S)~~)"
+    r"|(?P<em>(?:\*(?=[^\s*])(?P<itext>(?:\\.|\*\*(?:\\.|[^*\\]){1,500}\*\*|[^*\\]){1,4000}?)(?<=[^\s\\])\*(?!\*))|(?:(?<!\w)_(?=[^\s_])(?P<itext2>[^_]{1,4000}?)(?<=\S)_(?!\w)))"
+    r"|(?P<br>(?: {2,20}|\\)\n)"
 )
 
 
@@ -46,6 +51,12 @@ def inlines(text, fmt=None):
             plain(m["esc"][1])
         elif m["code"]:
             out.append({"text": m["codetext"].strip() or m["codetext"], **fmt, "code": True})
+        elif m["color"]:
+            out += inlines(m["ctext"], {**fmt, "color": m["cval"].lower()})
+        elif m["mark"]:
+            out += inlines(m["mtext"], {**fmt, "bg": (m["mval"] or "#ffff00").lower()})
+        elif m["fn"]:
+            out.append({"fn": m["fnid"]})
         elif m["img"]:
             out.append({"img": m["src"], "alt": m["alt"]})
         elif m["wiki"]:
@@ -87,15 +98,20 @@ def cells(line):
     return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line)]
 
 
+MAX_DEPTH = 30
+
+
 def parse(text):
     return _blocks(text.replace("\r\n", "\n").replace("\t", "    ").split("\n"))
 
 
 def _starts_block(line):
-    return bool(FENCE.match(line) or HR.match(line) or re.match(r"\s{0,3}(#{1,6}\s|>)", line) or LIST.match(line))
+    return bool(FOOT.match(line) or FENCE.match(line) or HR.match(line) or re.match(r"\s{0,3}(#{1,6}\s|>)", line) or LIST.match(line))
 
 
-def _blocks(lines):
+def _blocks(lines, depth=0):
+    if depth > MAX_DEPTH:
+        return [{"t": "p", "c": inlines("\n".join(lines).strip())}]
     out, i, n = [], 0, len(lines)
     while i < n:
         line = lines[i]
@@ -112,9 +128,18 @@ def _blocks(lines):
             i += 1
             out.append({"t": "code", "text": "\n".join(body)})
             continue
-        head = re.match(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$", line)
+        foot = FOOT.match(line)
+        if foot:
+            body = [foot[2]]
+            i += 1
+            while i < n and lines[i].startswith("    ") and lines[i].strip():
+                body.append(lines[i][4:])
+                i += 1
+            out.append({"t": "fn", "id": foot[1], "c": inlines("\n".join(body).rstrip())})
+            continue
+        head = re.match(r"^\s{0,3}(#{1,6})\s(.*)$", line)
         if head:
-            out.append({"t": "h", "level": len(head[1]), "c": inlines(head[2])})
+            out.append({"t": "h", "level": len(head[1]), "c": inlines(head[2].strip().rstrip("#").rstrip())})
             i += 1
         elif HR.match(line):
             out.append({"t": "hr"})
@@ -124,7 +149,7 @@ def _blocks(lines):
             while i < n and re.match(r"\s{0,3}>", lines[i]):
                 body.append(re.sub(r"^\s{0,3}> ?", "", lines[i]))
                 i += 1
-            out.append({"t": "quote", "blocks": _blocks(body)})
+            out.append({"t": "quote", "blocks": _blocks(body, depth + 1)})
         elif "|" in line and i + 1 < n and "-" in lines[i + 1] and TABLE_SEP.match(lines[i + 1]):
             rows = [cells(line)]
             i += 2
@@ -134,7 +159,7 @@ def _blocks(lines):
             width = len(rows[0])
             out.append({"t": "table", "rows": [[inlines(c) for c in (r + [""] * width)[:width]] for r in rows]})
         elif LIST.match(line):
-            i = _list(lines, i, out)
+            i = _list(lines, i, out, depth)
         else:
             body = [line.lstrip()]
             i += 1
@@ -145,7 +170,7 @@ def _blocks(lines):
     return out
 
 
-def _list(lines, i, out):
+def _list(lines, i, out, depth=0):
     first = LIST.match(lines[i])
     base, ordered = len(first[1]), first[2][0].isdigit()
     block = {"t": "list", "ordered": ordered, "items": []}
@@ -174,7 +199,7 @@ def _list(lines, i, out):
                 break
             body.append(line[min(depth, indent):])
             i += 1
-        block["items"].append({"task": task, "blocks": _blocks(body) or [{"t": "p", "c": []}]})
+        block["items"].append({"task": task, "blocks": _blocks(body, depth + 1) or [{"t": "p", "c": []}]})
         while i < n and not lines[i].strip() and i + 1 < n and LIST.match(lines[i + 1]):
             i += 1
     out.append(block)
@@ -184,7 +209,7 @@ def _list(lines, i, out):
 # ---------------------------------------------------------------- Modell -> Markdown
 
 def escape(s):
-    s = re.sub(r"([\\`*\[\]])", r"\\\1", s)
+    s = re.sub(r"([\\`*\[\]<])", r"\\\1", s)  # „<“ sonst echtes HTML
     s = re.sub(r"(?<!\w)_|_(?!\w)", r"\\_", s)
     return s.replace("~~", "\\~\\~")
 
@@ -195,8 +220,22 @@ def write_inlines(runs, table=False):
     i = 0
     while i < len(runs):
         r = runs[i]
+        if (r.get("color") or r.get("bg")) and "text" in r:
+            color, bg, group = r.get("color"), r.get("bg"), []
+            while i < len(runs) and "text" in runs[i] and runs[i].get("color") == color and runs[i].get("bg") == bg:
+                group.append({k: v for k, v in runs[i].items() if k not in ("color", "bg")})
+                i += 1
+            inner = write_inlines(group, table)
+            if bg:
+                inner = f'<mark style="background:{bg}">{inner}</mark>'
+            if color:
+                inner = f'<span style="color:{color}">{inner}</span>'
+            out.append(inner)
+            continue
         if r.get("br"):
             out.append("<br>" if table else "\\\n")
+        elif "fn" in r:
+            out.append(f"[^{r['fn']}]")
         elif "img" in r:
             out.append(f"![{escape(r.get('alt') or '')}]({r['img']})")
         elif r.get("href"):
@@ -213,7 +252,9 @@ def write_inlines(runs, table=False):
             continue
         else:
             text = r["text"]
-            lead, core, tail = re.match(r"^(\s*)(.*?)(\s*)$", text, re.S).groups()
+            core = text.strip()  # kein Regex: bei vielen Leerzeichen wüchse der Aufwand quadratisch
+            start = len(text) - len(text.lstrip())
+            lead, tail = text[:start], text[start + len(core):]
             if core:
                 if r.get("code"):
                     tick = "``" if "`" in core else "`"
@@ -229,7 +270,7 @@ def write_inlines(runs, table=False):
             out.append(lead + core + tail)
         i += 1
     text = "".join(out)
-    return text.replace("|", "\\|") if table else text
+    return re.sub(r"(?<!\\)\|", r"\\|", text) if table else text
 
 
 def _guard(line):
@@ -248,6 +289,8 @@ def write(blocks):
             text = write_inlines(b["c"]).strip()
             if text:
                 parts.append("\n".join(_guard(x) for x in text.split("\n")))
+        elif t == "fn":
+            parts.append(f"[^{b['id']}]: " + write_inlines(b["c"]).strip().replace("\n", "\n    "))
         elif t == "code":
             fence = "```"
             while fence in b["text"]:
@@ -288,6 +331,8 @@ def html_inlines(runs, image_url):
     for r in runs:
         if r.get("br"):
             out.append("<br>")
+        elif "fn" in r:
+            out.append(f"<sup>{html.escape(r['fn'])}</sup>")
         elif "img" in r:
             url = image_url(r["img"])
             out.append(f'<img src="{html.escape(url)}" alt="{html.escape(r.get("alt") or "")}">' if url else html.escape(f"[Bild: {r.get('alt') or ''}]"))
@@ -296,6 +341,9 @@ def html_inlines(runs, image_url):
             for flag, tag in (("code", "code"), ("s", "del"), ("i", "em"), ("b", "strong")):
                 if r.get(flag):
                     s = f"<{tag}>{s}</{tag}>"
+            if r.get("color") or r.get("bg"):
+                style = (f"color:{r['color']};" if r.get("color") else "") + (f"background:{r['bg']};" if r.get("bg") else "")
+                s = f'<span data-style="{html.escape(style)}">{s}</span>'
             if r.get("href"):
                 href = safe_href(r["href"])
                 s = f'<a href="{html.escape(href)}">{s}</a>' if href else f'<span class="wiki">{s}</span>'
@@ -312,6 +360,8 @@ def to_html(blocks, image_url=lambda src: None, shift=0):
             out.append(f"<h{level}>{html_inlines(b['c'], image_url)}</h{level}>")
         elif t == "p":
             out.append(f"<p>{html_inlines(b['c'], image_url)}</p>")
+        elif t == "fn":
+            out.append(f'<p class="fn"><sup>{html.escape(b["id"])}</sup> {html_inlines(b["c"], image_url)}</p>')
         elif t == "code":
             out.append(f"<pre><code>{html.escape(b['text'])}</code></pre>")
         elif t == "hr":
@@ -349,7 +399,7 @@ def exported_count(notebook):
 
 def export_sections(notebook):
     """Ganzes Notizbuch als Blockliste: Jede Ebene des Seitenbaums wird eine Überschrift."""
-    out = []
+    out, used = [], {}
 
     def walk(nodes, depth):
         for node in nodes:
@@ -369,11 +419,49 @@ def export_sections(notebook):
                     else:
                         name = f"{day[3]}.{day[2]}.{day[1]}"
             out.append({"t": "h", "level": min(6, depth + 1), "c": [{"text": name}], "page": depth == 0})
-            out.extend(_shift(body, min(5, depth + 1), page_id))
+            out.extend(_renumber(_shift(body, min(5, depth + 1), page_id), used))
             walk(node["children"], depth + 1)
 
     walk(notebook.tree(), 0)
     return out
+
+
+def all_runs(blocks):
+    for b in blocks:
+        if "c" in b:
+            yield b["c"]
+        for row in b.get("rows", []):
+            yield from row
+        yield from all_runs(b.get("blocks", []))
+        for item in b.get("items", []):
+            yield from all_runs(item["blocks"])
+
+
+def _renumber(blocks, used):
+    """Fußnoten jeder Seite beginnen bei 1; im Gesamtdokument bekommt jede eine eigene Nummer."""
+    names = {}
+
+    def new(old):
+        if old not in names:
+            kind = "k" if old.startswith("k") else ""
+            used[kind] = used.get(kind, 0) + 1
+            names[old] = f"{kind}{used[kind]}"
+        return names[old]
+
+    def walk(bs):
+        for b in bs:
+            if b["t"] == "fn":
+                b["id"] = new(b["id"])
+            walk(b.get("blocks", []))
+            for item in b.get("items", []):
+                walk(item["blocks"])
+
+    for runs in all_runs(blocks):
+        for r in runs:
+            if "fn" in r:
+                r["fn"] = new(r["fn"])
+    walk(blocks)
+    return blocks
 
 
 def _shift(blocks, by, page_id):

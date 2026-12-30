@@ -26,6 +26,7 @@ window.NW = window.NW || {};
       this.jMonth = { y: now.getFullYear(), m: now.getMonth() + 1 };
       this.showDone = false;
       this.dragId = null;
+      this.drafts = {}; // angefangene Eingaben je Aufgabenordner
       $('#searchIcon').innerHTML = NW.icon('search', 15);
 
       const run = NW.debounce(() => this.runSearch(), 180);
@@ -42,6 +43,17 @@ window.NW = window.NW || {};
         }
       });
       this.body.addEventListener('dragend', () => document.body.classList.remove('dragging'));
+      // Rechtsklick irgendwo in der Leiste; Einträge mit eigenem Menü und das Suchfeld behalten ihres
+      $('#sidebar').addEventListener('contextmenu', (e) => {
+        if (e.defaultPrevented || e.target.closest('input, textarea')) return;
+        e.preventDefault();
+        const cur = this.app.state.cur;
+        NW.contextMenu(e.clientX, e.clientY, [
+          { label: 'Neue Seite …', icon: 'plus', hint: 'Strg+N', action: () => this.app.newPage() },
+          ...(cur ? [{ label: 'Neue Unterseite …', icon: 'plus', action: () => this.app.newPage(cur.id + ':') }] : []),
+          { label: 'Neuer Aufgabenordner …', icon: 'folder', action: () => this.newTaskFolder() },
+        ]);
+      });
       this.renderTabs();
     }
 
@@ -88,9 +100,10 @@ window.NW = window.NW || {};
 
     renderTree() {
       const app = this.app;
-      const tree = app.state.tree.filter((n) => n.id !== 'Journal'); // Tagesseiten stehen im Reiter „Journal“
+      const tree = app.state.tree;
       const wrap = h('div', { class: 'tree', role: 'tree', tabindex: '0' });
       wrap.addEventListener('keydown', (e) => this.treeKey(e));
+      wrap.append(h('button', { class: 'btn small tree-new', onclick: () => app.newPage() }, iconEl('plus', 14), ' Neue Seite'));
       const add = (nodes, depth, parent) => {
         for (const n of nodes) {
           const open = app.expanded.has(n.id);
@@ -156,9 +169,11 @@ window.NW = window.NW || {};
           if (n.children.length && open) add(n.children, depth + 1, n);
         }
       };
-      if (!tree.length) {
+      // Aufgabenordner stehen nur im Reiter „Aufgaben“
+      const pages = tree.filter((n) => n.id !== 'Aufgaben' || n.exists);
+      if (!pages.length) {
         wrap.append(h('div', { class: 'sb-empty' }, 'Noch keine Seiten.', h('br'), h('button', { class: 'btn small', onclick: () => app.newPage() }, 'Erste Seite anlegen')));
-      } else add(tree, 0, null);
+      } else add(pages, 0, null);
       wrap.append(
         h('div', {
           class: 'root-drop',
@@ -242,6 +257,7 @@ window.NW = window.NW || {};
       const app = this.app;
       NW.contextMenu(e.clientX, e.clientY, [
         n.exists ? { label: 'Öffnen', icon: 'file', action: () => app.openPage(n.id) } : { label: 'Seite anlegen', icon: 'plus', action: () => app.openPage(n.id) },
+        { label: 'Neue Seite …', icon: 'plus', hint: 'Strg+N', action: () => app.newPage() },
         { label: 'Neue Unterseite …', icon: 'plus', action: () => app.newPage(n.id + ':') },
         '-',
         { label: 'Umbenennen …', icon: 'edit', hint: 'F2', action: () => app.renamePage(n.id) },
@@ -296,7 +312,6 @@ window.NW = window.NW || {};
                 this.jDay = iso;
                 this.renderJournal();
               },
-              ondblclick: () => this.app.openJournal(y, m, d),
             },
             String(d)
           )
@@ -316,7 +331,7 @@ window.NW = window.NW || {};
           h('button', { class: 'icon-btn sb-icon', title: 'Nächster Monat', onclick: () => shift(1) }, iconEl('chevronRight', 15))
         ),
         grid,
-        h('div', { class: 'cal-legend' }, 'Punkt = Tagesseite, Datum im Text [t: …] oder fällige Aufgabe')
+        h('div', { class: 'cal-legend' }, 'Punkt = Datum im Text [t: …] oder fällige Aufgabe')
       ];
       if (day) {
         const [yy, mm, dd] = day.iso.split('-').map(Number);
@@ -331,9 +346,10 @@ window.NW = window.NW || {};
             const val = e.currentTarget.value;
             e.currentTarget.disabled = true;
             try {
-              await invoke('journal:addTask', { iso: day.iso, text: val });
+              await this.app.flushSave();
+              await invoke('task:add', { id: 'Aufgaben:Allgemein', text: `${val} [d: ${day.iso}]` });
               await this.app.refreshIndex();
-              if (day.journalId) await this.app.afterExternalWrite(day.journalId);
+              await this.app.afterExternalWrite('Aufgaben:Allgemein');
             } catch (err) {
               toast(err.message, { kind: 'error' });
             }
@@ -363,49 +379,6 @@ window.NW = window.NW || {};
           );
         }
         if (!tasks.length && !dates.length) parts.push(h('div', { class: 'sb-empty small' }, 'Noch nichts für diesen Tag.', h('br'), 'Schreibe oben eine Aufgabe oder „[t: ' + `${pad(dd)}.${pad(mm)}.${yy}` + ']“ in eine Seite.'));
-        parts.push(
-          h(
-            'div',
-            { class: 'day-actions' },
-            h('button', { class: 'btn small', onclick: () => this.app.openJournal(yy, mm, dd) }, iconEl('calendar', 14), day.journalId ? ' Tagesseite öffnen' : ' Tagesseite anlegen'),
-            day.journalId ? h('button', { class: 'btn small danger-text', title: 'Tagesseite in den Papierkorb', onclick: async () => { await this.app.deletePage(day.journalId); this.renderJournal(); } }, iconEl('trash', 14), ' Löschen') : null
-          )
-        );
-      }
-      const recent = this.app.state.pages
-        .filter((p) => /^Journal:\d{4}:\d{2}:\d{2}$/.test(p.id))
-        .sort((a, b) => (a.id < b.id ? 1 : -1))
-        .slice(0, 7);
-      parts.push(h('button', { class: 'btn small block', onclick: () => this.app.openJournalToday() }, iconEl('calendar', 14), ' Heutige Tagesseite'));
-      if (recent.length) {
-        parts.push(
-          h('div', { class: 'sb-section' }, 'Letzte Tagesseiten'),
-          h(
-            'div',
-            { class: 'list' },
-            recent.map((p) => {
-              const [, yy, mm, dd] = p.id.split(':');
-              const label = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(+yy, +mm - 1, +dd));
-              return h(
-                'button',
-                {
-                  class: 'list-row' + (cur === p.id ? ' active' : ''),
-                  onclick: () => this.app.openPage(p.id),
-                  oncontextmenu: (e) => {
-                    e.preventDefault();
-                    NW.contextMenu(e.clientX, e.clientY, [
-                      { label: 'Öffnen', icon: 'file', action: () => this.app.openPage(p.id) },
-                      { label: 'Löschen …', icon: 'trash', danger: true, action: async () => { await this.app.deletePage(p.id); this.renderJournal(); } },
-                    ]);
-                  },
-                },
-                iconEl('file', 14),
-                h('span', null, label),
-                h('span', { class: 'row-del', title: 'Tagesseite löschen …', onclick: async (e) => { e.stopPropagation(); await this.app.deletePage(p.id); this.renderJournal(); } }, iconEl('trash', 13))
-              );
-            })
-          )
-        );
       }
       this.body.replaceChildren(h('div', { class: 'journal' }, ...parts));
     }
@@ -433,7 +406,7 @@ window.NW = window.NW || {};
     taskRowEl(t, { showPage = false, refresh } = {}) {
       const todayIso = iso(new Date());
       const redo = refresh || (() => this.refresh());
-      const text = t.text.replace(/\s*(?:\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2})/, '').replace(/\s*\[(?:r|wiederholt):[^\]]*\]/i, '').trim();
+      const text = t.text.replace(/\s*(?:\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2}|\[t:\s*[\d.-]+\]|\[g:\s*(?:klein|mittel|groß)\])/g, '').replace(/\s*\[(?:r|wiederholt):[^\]]*\]/i, '').trim();
       const setDue = async (due) => {
         try {
           await invoke('task:setDue', { id: t.id, line: t.line, text: t.text.replace(/\s+$/, ''), due });
@@ -460,9 +433,59 @@ window.NW = window.NW || {};
         { class: 'due ' + cls + (t.due ? '' : ' none'), title: t.due ? 'Datum ändern' : 'Datum zuordnen', onclick: (e) => pick(e.currentTarget) },
         label || '+ Datum'
       );
+      const size = (/\[g:\s*(klein|mittel|groß)\]/.exec(t.text) || [])[1] || '';
+      const setSize = async (value) => {
+        try {
+          await this.app.flushSave();
+          await invoke('task:setSize', { id: t.id, line: t.line, text: t.text, size: value });
+          await this.app.refreshIndex();
+          await this.app.afterExternalWrite(t.id);
+        } catch (err) {
+          toast(err.message, { kind: 'error' });
+        }
+        redo();
+      };
+      const sizes = [['klein', '1–2 h'], ['mittel', '4 h'], ['groß', '8–16 h']].map(([name, hint]) => ({ label: name, hint, action: () => setSize(name) }));
+      const sizeChip = h(
+        'button',
+        {
+          class: 'due size' + (size ? '' : ' none'),
+          title: 'Größe',
+          onclick: (e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            e.stopPropagation();
+            NW.contextMenu(r.left, r.bottom + 4, [...sizes, '-', { label: 'Ohne Größe', action: () => setSize('') }]);
+          },
+        },
+        size || '+ Größe'
+      );
       return h(
         'div',
-        { class: 'task-row' + (t.done ? ' done' : '') },
+        {
+          class: 'task-row' + (t.done ? ' done' : ''),
+          draggable: 'true',
+          ondragstart: (e) => {
+            this.dragTask = t;
+            e.dataTransfer.setData('text/nw-task', t.id);
+            e.dataTransfer.effectAllowed = 'move';
+          },
+          ondragend: () => (this.dragTask = null),
+          oncontextmenu: (e) => {
+            e.preventDefault();
+            const others = this.taskFolders().filter((n) => n.id !== t.id);
+            NW.contextMenu(e.clientX, e.clientY, [
+              { label: 'Verschieben in Ordner:', disabled: true },
+              ...others.map((n) => ({ label: n.name, icon: 'folder', action: () => this.moveTask(t, n.id) })),
+              { label: 'Neuer Ordner …', icon: 'plus', action: () => this.newTaskFolder(t) },
+              '-',
+              { label: 'Größe:', disabled: true },
+              ...sizes,
+              { label: 'Ohne Größe', action: () => setSize('') },
+              '-',
+              { label: 'Seite öffnen', icon: 'file', action: () => this.app.openPage(t.id, { line: t.line }) },
+            ]);
+          },
+        },
         h('input', {
           type: 'checkbox',
           checked: t.done,
@@ -482,8 +505,131 @@ window.NW = window.NW || {};
         h('span', { class: 'task-text', onclick: () => this.app.openPage(t.id, { line: t.line }) }, text, showPage ? h('small', { class: 'task-where' }, (/^Journal:(\d{4}):(\d{2}):(\d{2})$/.exec(t.id) || []).length ? t.id.replace(/^Journal:(\d{4}):(\d{2}):(\d{2})$/, 'Tagesseite $3.$2.$1') : t.id.split(':').join(' › ')) : null),
         t.recur ? h('span', { class: 'due-note', title: 'Wiederholt sich: ' + t.recur }, '↻') : null,
         t.due && t.implicit ? h('span', { class: 'due-note', title: 'Datum der Tagesseite' }) : null,
-        chip
+        h('span', { class: 'task-chips' }, sizeChip, chip)
       );
+    }
+
+    /* ------------------------------------------------------------ Aufgabenordner */
+
+    // Ein Ordner ist eine Seite unter „Aufgaben“
+    taskFolders() {
+      const root = this.findNode(this.app.state.tree, 'Aufgaben');
+      return root ? root.children.filter((n) => n.exists) : [];
+    }
+
+    async moveTask(t, target) {
+      try {
+        await this.app.flushSave();
+        await invoke('task:move', { id: t.id, line: t.line, text: t.text, target });
+        await this.app.refreshIndex();
+        await this.app.afterExternalWrite(t.id);
+        await this.app.afterExternalWrite(target);
+      } catch (e) {
+        toast(e.message, { kind: 'error' });
+      }
+      this.refresh();
+    }
+
+    async newTaskFolder(task) {
+      const name = await NW.prompt({
+        title: 'Neuer Aufgabenordner',
+        label: 'Name des Ordners',
+        okText: 'Anlegen',
+        validate: (v) => (P.sanitizeName(v) && !v.includes(':') ? null : 'Bitte einen Namen ohne „:“ eingeben.'),
+      });
+      if (name == null) return;
+      const clean = P.sanitizeName(name);
+      try {
+        await invoke('page:create', { id: 'Aufgaben:' + clean });
+        await this.app.refreshIndex();
+      } catch (e) {
+        return toast(e.message, { kind: 'error' });
+      }
+      if (task) return this.moveTask(task, 'Aufgaben:' + clean);
+      if (this.app.expanded.delete('zu:Aufgaben:' + clean)) this.app.persistExpanded();
+      this.focusFolder = 'Aufgaben:' + clean;
+      if (this.tab === 'tasks') this.renderTasks();
+      else this.setTab('tasks');
+    }
+
+    folderEl(node, list) {
+      const id = node.id;
+      const key = 'zu:' + id; // eingeklappt, wird je Notizbuch gemerkt
+      const closed = this.app.expanded.has(key);
+      const fold = () => {
+        // nicht toggle(): das zeichnet den Seitenbaum
+        if (closed) this.app.expanded.delete(key);
+        else this.app.expanded.add(key);
+        this.app.persistExpanded();
+        this.renderTasks();
+      };
+      const input = h('input', {
+        type: 'text',
+        class: 'folder-input',
+        placeholder: 'Neue Aufgabe … (Enter)',
+        value: this.drafts[id] || '',
+        dataset: { folder: id },
+        oninput: () => (this.drafts[id] = input.value),
+        onfocus: () => (this.focusFolder = id),
+        onkeydown: async (e) => {
+          if (e.key !== 'Enter' || !input.value.trim()) return;
+          const text = input.value;
+          input.value = '';
+          delete this.drafts[id];
+          this.focusFolder = id;
+          try {
+            await this.app.flushSave();
+            await invoke('task:add', { id, text });
+            await this.app.refreshIndex();
+            await this.app.afterExternalWrite(id);
+          } catch (err) {
+            input.value = this.drafts[id] = text;
+            return toast(err.message, { kind: 'error' });
+          }
+          this.renderTasks();
+        },
+      });
+      const head = h(
+        'button',
+        {
+          class: 'folder-head',
+          'aria-expanded': String(!closed),
+          onclick: fold,
+          oncontextmenu: (e) => {
+            e.preventDefault();
+            NW.contextMenu(e.clientX, e.clientY, [
+              { label: 'Als Seite öffnen', icon: 'file', action: () => this.app.openPage(id) },
+              { label: 'Umbenennen …', icon: 'edit', action: () => this.app.renamePage(id) },
+              { label: 'Löschen …', icon: 'trash', danger: true, action: () => this.app.deletePage(id) },
+            ]);
+          },
+        },
+        iconEl(closed ? 'chevronRight' : 'chevronDown', 13),
+        iconEl('folder', 14),
+        h('span', { class: 'folder-name' }, node.name),
+        h('span', { class: 'tree-count' }, String(list.filter((t) => !t.done).length))
+      );
+      const box = h(
+        'div',
+        {
+          class: 'task-folder',
+          ondragover: (e) => {
+            if (!this.dragTask || this.dragTask.id === id) return;
+            e.preventDefault();
+            box.classList.add('drop');
+          },
+          ondragleave: (e) => !box.contains(e.relatedTarget) && box.classList.remove('drop'),
+          ondrop: (e) => {
+            e.preventDefault();
+            box.classList.remove('drop');
+            if (this.dragTask) this.moveTask(this.dragTask, id);
+          },
+        },
+        head,
+        closed ? null : list.map((t) => this.taskRowEl(t)),
+        closed ? null : input
+      );
+      return box;
     }
 
     async renderTasks() {
@@ -502,6 +648,10 @@ window.NW = window.NW || {};
         return iso(d);
       };
       const rows = [];
+      const folders = this.taskFolders();
+      const inFolder = new Set(folders.map((n) => n.id));
+      const folderEls = folders.map((n) => this.folderEl(n, tasks.filter((t) => t.id === n.id)));
+      tasks = tasks.filter((t) => !inFolder.has(t.id));
       if (mode === 'page') {
         const groups = new Map();
         for (const t of tasks) {
@@ -538,19 +688,25 @@ window.NW = window.NW || {};
         this.app.setSetting({ taskGroup: m });
         this.renderTasks();
       };
+      // Wer gerade in einem Ordnerfeld tippt, bleibt auch nach dem Neuzeichnen dort
+      this.focusFolder = document.activeElement?.dataset?.folder || this.focusFolder;
       this.body.replaceChildren(
         h(
           'div',
           { class: 'tasks' },
+          h('button', { class: 'btn small tree-new', onclick: () => this.newTaskFolder() }, iconEl('folder', 14), ' Neuer Ordner'),
+          folderEls,
           h(
             'div',
             { class: 'task-tools' },
             h('div', { class: 'tgl' }, ['date', 'page'].map((m) => h('button', { class: 'tgl-btn' + (mode === m ? ' active' : ''), onclick: () => setMode(m) }, m === 'date' ? 'Nach Datum' : 'Nach Seite'))),
             h('label', { class: 'opt small' }, h('input', { type: 'checkbox', checked: this.showDone, onchange: (e) => { this.showDone = e.target.checked; this.renderTasks(); } }), 'Erledigte')
           ),
-          rows.length ? rows : h('div', { class: 'sb-empty' }, 'Keine offenen Aufgaben. 🎉', h('br'), h('small', null, 'Mit „- [ ] Text“ legst du Aufgaben an; „[d: 2026-12-24]“ setzt ein Datum. Im Reiter Kalender legst du Aufgaben direkt für einen Tag an.'))
+          rows.length || folderEls.length ? rows : h('div', { class: 'sb-empty' }, 'Keine offenen Aufgaben. 🎉', h('br'), h('small', null, 'Mit „- [ ] Text“ legst du Aufgaben an; „[d: 2026-12-24]“ setzt ein Datum. Im Reiter Kalender legst du Aufgaben direkt für einen Tag an.'))
         )
       );
+      if (this.focusFolder) this.body.querySelector(`[data-folder="${CSS.escape(this.focusFolder)}"]`)?.focus();
+      this.focusFolder = null;
     }
 
     /* ------------------------------------------------------------ Suche */

@@ -15,7 +15,7 @@ from . import parse as P
 from .notebook import META_FILE, Fail, atomic_write
 
 IGNORED = {".git", ".svn", ".hg", "__MACOSX", "node_modules", ".obsidian", ".trash", ".lacuna-notes-trash", ".lacuna-notes-history", ".DS_Store", "Thumbs.db", "desktop.ini"}
-MAX_FILE, MAX_TOTAL = 200_000_000, 1_000_000_000
+MAX_FILE, MAX_TOTAL, MAX_COUNT = 100_000_000, 500_000_000, 10_000
 DOC_EXT = ("docx", "odt", "html", "htm", "txt", "md", "markdown")
 
 SOURCES = [
@@ -45,7 +45,7 @@ def open_sources(paths):
         if any(p in IGNORED or p in ("", ".", "..") for p in parts) or parts[-1].startswith(("._", "~$")):
             return
         total += size
-        if size > MAX_FILE or total > MAX_TOTAL:
+        if size > MAX_FILE or total > MAX_TOTAL or len(out) >= MAX_COUNT:
             raise Fail("Die Quelle ist zu groß für den Import.")
         out.append((P.nfc(rel), read, size, mtime))
 
@@ -60,6 +60,8 @@ def open_sources(paths):
                     st = path.stat()
                     add(path.relative_to(p).as_posix(), path.read_bytes, st.st_size, st.st_mtime)
         elif p.is_file() and p.suffix.lower() == ".zip":
+            if p.stat().st_size > MAX_TOTAL:
+                raise Fail("Die Quelle ist zu groß für den Import.")
             try:
                 z = zipfile.ZipFile(io.BytesIO(p.read_bytes()))
             except zipfile.BadZipFile:
@@ -143,13 +145,34 @@ def all_runs(blocks):
             yield from all_runs(item["blocks"])
 
 
+def picture_type(data):
+    """Endung nach dem tatsächlichen Inhalt, nie nach dem Namen in der Quelle; None = kein Bild."""
+    info = office.image_info(data)
+    if info:
+        return info[0]
+    if data[:2] == b"BM":
+        return "bmp"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    if data.lstrip()[:5] in (b"<svg ", b"<?xml") and b"<svg" in data[:2000]:
+        return "svg"
+    return None
+
+
 def place_images(blocks, images, sink, page_id):
     done = {}
     for runs in all_runs(blocks):
         for r in runs:
             if r.get("img") in images:
                 key = r["img"]
-                done[key] = done.get(key) or sink.attach(page_id, "bild." + ext_of(key), images[key])
+                kind = picture_type(images[key])
+                if not kind:
+                    alt = r.get("alt") or "Bild"
+                    r.clear()
+                    r["text"] = f"({alt}: Bildformat nicht übernommen)"
+                    sink.warn(f"{page_id}: ein Bild in unbekanntem Format wurde nicht übernommen.")
+                    continue
+                done[key] = done.get(key) or sink.attach(page_id, "bild." + kind, images[key])
                 r["img"] = done[key]
         # @Name wäre in Lacuna Notes ein Tag
         for r in runs:
@@ -193,7 +216,9 @@ class HtmlReader(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        if tag in ("script", "style", "title", "noscript", "template"):
+        if tag in ("ul", "ol", "blockquote") and len(self.stack) > md.MAX_DEPTH:
+            self.flush()
+        elif tag in ("script", "style", "title", "noscript", "template"):
             self.skip += 1
         elif tag in self.MARKS and self.pre is None:
             self.fmt.append((tag, self.MARKS[tag], True))
@@ -373,7 +398,10 @@ def import_split(entries, sink):
             sink.warn(f"{rel}: {note}")
         root = {"level": 0, "title": name, "blocks": [], "children": []}
         stack = [root]
+        footnotes = [b for b in blocks if b["t"] == "fn"]
         for b in blocks:
+            if b["t"] == "fn":
+                continue
             if b["t"] == "h":
                 title = "".join(r.get("text", "") for r in b["c"]).strip() or "Ohne Titel"
                 node = {"level": b["level"], "title": title, "blocks": [], "children": []}
@@ -381,8 +409,13 @@ def import_split(entries, sink):
                     stack.pop()
                 stack[-1]["children"].append(node)
                 stack.append(node)
+                marks = [r for r in b["c"] if "fn" in r]  # Fußnote an der Überschrift nicht verlieren
+                if marks:
+                    node["blocks"].append({"t": "p", "c": marks})
             else:
                 stack[-1]["blocks"].append(b)
+
+        notes_by_id = {b["id"]: b for b in footnotes}
 
         def order(children):
             """Seiten werden nach Namen sortiert; ein Zahlenpräfix hält die Reihenfolge des Dokuments."""
@@ -399,9 +432,11 @@ def import_split(entries, sink):
                 short = re.sub(r"\s*:\s+", " – ", child_name)[:60].strip()
                 child_id = save(child, page_id.split(":")[len(sink.base):] + [short])
                 links.append({"task": None, "blocks": [{"t": "p", "c": [{"text": child["title"], "href": "wiki:" + child_id}]}]})
-            place_images(node["blocks"], images, sink, page_id)
-            body = node["blocks"] + ([{"t": "h", "level": 2, "c": [{"text": "Unterseiten"}]}, {"t": "list", "ordered": False, "items": links}] if links else [])
-            sink.write(page_id, f"# {node['title']}\n\n{to_markdown(body)}".rstrip() + "\n", mtime)
+            refs = [r["fn"] for runs in all_runs(node["blocks"]) for r in runs if "fn" in r]
+            own = node["blocks"] + [notes_by_id[i] for i in dict.fromkeys(refs) if i in notes_by_id]
+            place_images(own, images, sink, page_id)
+            body = own + ([{"t": "h", "level": 2, "c": [{"text": "Unterseiten"}]}, {"t": "list", "ordered": False, "items": links}] if links else [])
+            sink.write(page_id, f"# {md.escape(node['title'])}\n\n{to_markdown(body)}".rstrip() + "\n", mtime)
             return page_id
 
         if len(root["children"]) == 1 and not root["blocks"]:

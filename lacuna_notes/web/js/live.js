@@ -8,6 +8,7 @@ window.NW = window.NW || {};
   const { h } = NW;
   const P = window.NWParse;
   const lexer = new window.marked.Marked({ gfm: true });
+  lexer.use({ extensions: NW.md.extensions }); // Fußnoten sind eigene Blöcke
 
   const trimEnd = (s) => s.replace(/\s+$/, '');
 
@@ -78,7 +79,18 @@ window.NW = window.NW || {};
         const r = NW.md.render(el, body, this.opts.ctx());
         el.dataset.tasks = String(r.taskCount);
       }
+      this.showGap(b);
       return el;
+    }
+
+    // Leerzeilen über die übliche eine hinaus werden als Abstand gezeigt
+    extraLines(b) {
+      return Math.max(0, (b.raw.slice(trimEnd(b.raw).length).match(/\n/g) || []).length - 2);
+    }
+
+    showGap(b) {
+      const n = this.extraLines(b);
+      if (b.el) b.el.style.paddingBottom = n ? n * 1.7 + 'em' : '';
     }
 
     render() {
@@ -269,7 +281,7 @@ window.NW = window.NW || {};
     ensureActive() {
       if (this.needsRender) this.render();
       if (this.active) return this.active.editor;
-      const last = this.blocks[this.blocks.length - 1];
+      const last = [...this.blocks].reverse().find((b) => !/^\[\^[\w-]+\]:/.test(b.raw));
       if (last) this.activate(last, 'end');
       else this.insertAt(0, '', 'start');
       return this.active.editor;
@@ -277,6 +289,38 @@ window.NW = window.NW || {};
 
     blur() {
       this.commit();
+    }
+
+    // Stelle des Cursors im gesamten Text (Ende der Auswahl)
+    offset() {
+      let n = this.lead.length;
+      for (const b of this.blocks) {
+        if (this.active && this.active.block === b) return n + this.active.ta.selectionEnd;
+        n += b.raw.length;
+      }
+      return n;
+    }
+
+    // In der fertigen Ansicht markierten Text im Quelltext auswählen, damit man ihn formatieren kann
+    selectRendered() {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return false;
+      const range = sel.getRangeAt(0);
+      const block = this.blocks.find((b) => b.el && b.el.contains(range.startContainer) && b.el.contains(range.endContainer));
+      const text = range.toString().trim();
+      if (!block || !text) return false;
+      const pre = document.createRange();
+      pre.selectNodeContents(block.el);
+      pre.setEnd(range.startContainer, range.startOffset);
+      let skip = pre.toString().split(text).length - 1;
+      const body = trimEnd(block.raw);
+      let at = body.indexOf(text);
+      while (at !== -1 && skip-- > 0) at = body.indexOf(text, at + 1);
+      if (at === -1) return false;
+      sel.removeAllRanges();
+      this.activate(block, at);
+      this.active.ta.setSelectionRange(at, at + text.length);
+      return true;
     }
 
     /* ----------------------------------------------------- Ereignisse */
@@ -356,6 +400,17 @@ window.NW = window.NW || {};
         ta.blur();
         return;
       }
+      // Enter vor dem ersten Zeichen eines Absatzes schiebt ihn um eine Leerzeile nach unten
+      if (e.key === 'Enter' && !mod && !e.shiftKey && !e.altKey && collapsed && idx > 0 && !ta.value.slice(0, pos).trim()) {
+        e.preventDefault();
+        const prev = this.blocks[idx - 1];
+        this.ensureGap(prev);
+        prev.raw += '\n';
+        this.showGap(prev);
+        ta.scrollIntoView({ block: 'nearest' });
+        if (this.opts.onChange) this.opts.onChange();
+        return;
+      }
       if (e.key === 'Enter' && !mod && !e.shiftKey && !e.altKey && collapsed) {
         const kind = kindOf(ta.value);
         const lineStart = ta.value.lastIndexOf('\n', pos - 1) + 1;
@@ -388,6 +443,12 @@ window.NW = window.NW || {};
       if (e.key === 'Backspace' && collapsed && pos === 0 && !mod && idx > 0) {
         e.preventDefault();
         const prev = this.blocks[idx - 1];
+        if (this.extraLines(prev)) {
+          prev.raw = prev.raw.slice(0, -1);
+          this.showGap(prev);
+          if (this.opts.onChange) this.opts.onChange();
+          return;
+        }
         const prevBody = trimEnd(prev.raw);
         const k = kindOf(prevBody);
         const cur = ta.value;

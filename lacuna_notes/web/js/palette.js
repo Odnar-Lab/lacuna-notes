@@ -27,6 +27,7 @@ window.NW = window.NW || {};
       if (this.el) this.close();
       this.mode = mode;
       this.index = 0;
+      if (mode === 'insert') this.app.markLink(); // Markierung merken, bevor die Auswahl den Fokus nimmt
       this.items = [];
       this.input = h('input', {
         class: 'pal-input',
@@ -66,7 +67,8 @@ window.NW = window.NW || {};
       } else {
         const q = raw.trim();
         const pages = app.state.pages;
-        const hits = q ? NW.fuzzy(q, pages, (p) => p.id, 30) : [...pages].sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 30);
+        const shown = pages.filter((p) => !/^Aufgaben(:|$)/.test(p.id)); // Aufgabenordner sind keine Seiten
+        const hits = q ? NW.fuzzy(q, shown, (p) => p.id, 30) : [...shown].sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 30);
         items = hits.map((p) => ({ type: 'page', page: p }));
         if (q && !pages.some((p) => P.key(p.id) === P.key(q))) items.push({ type: 'new', title: P.sanitizeId(q) });
       }

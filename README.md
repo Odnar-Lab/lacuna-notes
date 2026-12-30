@@ -2,12 +2,12 @@
 
 Ein aufgeräumtes Wiki-Notizbuch im eigenen Ordner. / A tidy wiki notebook in your own folder.
 
-- Verlinkte Seiten, Kalender, Aufgaben, einfaches Board
+- Verlinkte Seiten, Kalender, Aufgaben mit Ordnern und Größen, einfaches Board
 - Export nach Word, LibreOffice und PDF
 - Import aus Markdown (Obsidian, Joplin), Word, LibreOffice, HTML
 - Deutsch und Englisch, ohne Zusatzpakete (Python 3)
 
-Start: `python -m lacuna_notes` oder unter Windows Doppelklick auf `Lacuna-Notes.pyw`.
+Start (Python 3.10+): `python -m lacuna_notes` oder unter Windows Doppelklick auf `Lacuna-Notes.pyw`.
 Handbuch: [Deutsch](lacuna_notes/help.de.md) · [English](lacuna_notes/help.en.md)
 Tests: `python -m unittest discover -s tests`
 

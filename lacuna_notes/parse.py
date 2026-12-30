@@ -71,11 +71,14 @@ def mask_code(text):
 
 WIKI = re.compile(r"\[\[([^\[\]\n|]+?)(?:\|([^\[\]\n]*?))?\]\]")
 TASK = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+\[( |x|X)\]\s+(.*)$")
-HEAD = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+HEAD = re.compile(r"^(#{1,6})\s")
 TAG = re.compile(r"(?<![\w#@/&\\.])[#@]([^\W\d_][\w/-]*)")
-RECUR = re.compile(r"\[(?:r|wiederholt):\s*([^\]]+?)\s*\]", re.I)
+RECUR = re.compile(r"\[(?:r|wiederholt):([^\]]{1,40})\]", re.I)
 DUE = re.compile(r"(?:\[d:\s*|📅\s*)(\d{4}-\d{2}-\d{2})\]?")
 TDATE = re.compile(r"\[t:\s*(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})\]")
+SIZE = re.compile(r"\[g:\s*(klein|mittel|groß)\]")
+# alle Datumsangaben, die an einer Aufgabe stehen können
+MARK = re.compile(r"\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2}|\[t:\s*(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})\]")
 EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.-]*://|mailto:)", re.I)
 NAMED_RECUR = {"täglich": (1, "d"), "taeglich": (1, "d"), "werktäglich": (1, "wd"), "werktaeglich": (1, "wd"),
                "wöchentlich": (1, "w"), "woechentlich": (1, "w"), "monatlich": (1, "m"), "jährlich": (1, "y"), "jaehrlich": (1, "y")}
@@ -160,13 +163,13 @@ def parse_page(content):
                 dates.append({"iso": iso, "line": i, "text": re.sub(r"\s{2,}", " ", text).strip()})
         if HEAD.match(ml):
             level = len(HEAD.match(ml)[1])
-            headings.append({"level": level, "text": re.sub(r"\s*#*\s*$", "", re.sub(r"^#{1,6}\s+", "", orig)), "line": i})
+            headings.append({"level": level, "text": re.sub(r"^#{1,6}\s+", "", orig).rstrip().rstrip("#").rstrip(), "line": i})
         tm = TASK.match(ml)
         om = TASK.match(orig)
         if tm and om:
             text = om[3]
             dm, rm = DUE.search(text), RECUR.search(text)
-            tasks.append({"line": i, "done": tm[2] != " ", "text": text, "due": dm[1] if dm and to_iso(dm[1]) else None,
+            tasks.append({"line": i, "done": tm[2] != " ", "text": text, "due": (dm and to_iso(dm[1])) or next((to_iso(x) for x in TDATE.findall(text) if to_iso(x)), None),
                           "recur": rm[1].strip() if rm and parse_recur(rm[1]) else None})
         for_tags = ml
         for pattern in (WIKI, r"\]\([^)]*\)", r"https?://\S+"):

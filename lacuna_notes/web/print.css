@@ -7,3 +7,5 @@ a,.wiki{color:#00875a}.bar{position:sticky;top:0;background:#fff;padding:8px 0;t
 button{background:#00b96b;color:#fff;border:0;border-radius:6px;padding:8px 16px;font:inherit;cursor:pointer}
 @media print{.bar{display:none}body{max-width:none;padding:0}}
 @page{size:A4;margin:2cm}
+
+.fn { font-size: .85em; color: #555; }

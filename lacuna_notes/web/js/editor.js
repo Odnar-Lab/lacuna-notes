@@ -148,6 +148,33 @@ window.NW = window.NW || {};
       this.insertText(s, e, before + body + after, s + bl, s + bl + body.length);
     }
 
+    // Textfarbe (kind 'color') oder Markierung ('bg'); ohne colour wird sie entfernt
+    paint(kind, colour) {
+      let { selectionStart: s, selectionEnd: e, value: v } = this.ta;
+      if (s === e) return false;
+      const tag = kind === 'color' ? 'span' : 'mark';
+      const style = kind === 'color' ? 'color' : 'background';
+      const open = new RegExp('<' + tag + '(?: style="' + style + ':\\s*#[0-9a-fA-F]{6};?")?>$').exec(v.slice(0, s));
+      const close = '</' + tag + '>';
+      if (open && v.startsWith(close, e)) {
+        s -= open[0].length;
+        e += close.length;
+      }
+      const tags = new RegExp('<' + tag + '(?: style="' + style + ':[^"<>]*")?>|</' + tag + '>', 'g');
+      const out = v
+        .slice(s, e)
+        .replace(tags, '')
+        .split('\n')
+        .map((line) => {
+          if (!colour || !line.trim()) return line;
+          const pre = ANY_PREFIX.exec(line)[0];
+          return pre + '<' + tag + ' style="' + style + ':' + colour + '">' + line.slice(pre.length) + close;
+        })
+        .join('\n');
+      this.insertText(s, e, out, s, s + out.length);
+      return true;
+    }
+
     // kind: bullet | number | task | quote | h1 | h2 | h3
     setLineKind(kind) {
       const { start, end, lines } = this.selectedLines();
@@ -172,14 +199,28 @@ window.NW = window.NW || {};
         return m[1] + mk(n++) + rest;
       });
       const text = out.join('\n');
+      const { selectionStart: from, selectionEnd: to } = this.ta;
+      // Ohne Markierung bleibt der Cursor beim Text, damit man weiterschreiben kann
+      if (from === to) return this.insertText(start, end, text, start + Math.max(0, from - start + text.length - (end - start)));
       this.insertText(start, end, text, start, start + text.length);
     }
 
     toggleTask() {
-      const { selectionStart: pos } = this.ta;
+      const { selectionStart: pos, selectionEnd: to, value } = this.ta;
       const { start, end } = this.lineBounds(pos);
-      const line = this.ta.value.slice(start, end);
+      const line = value.slice(start, end);
       let m;
+      // Nur ein Teil der Zeile markiert: der wird eine eigene Aufgabe darunter, die Zeile bleibt
+      const part = value.slice(pos, to).trim();
+      const content = line.replace(/^\s*(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|#{1,6}\s+|>\s+)?/, '').trim();
+      if (part && to <= end && part !== content) {
+        const item = /^(\s*)(?:[-*+]|\d+[.)])\s/.exec(line);
+        const task = `${item ? item[1] : ''}- [ ] ${part}`;
+        const rest = value.slice(end + 1, value.indexOf('\n', end + 1) < 0 ? value.length : value.indexOf('\n', end + 1));
+        const gap = rest.trim() && !/^\s*(?:[-*+]|\d+[.)])\s/.test(rest) ? '\n' : '';
+        const out = (item ? '\n' : '\n\n') + task + gap;
+        return this.insertText(end, end, out, end + out.length - gap.length);
+      }
       let out;
       const d0 = new Date();
       const adv = window.NWParse && window.NWParse.recurAdvance(line, `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`);
@@ -188,11 +229,12 @@ window.NW = window.NW || {};
       else if ((m = /^(\s*[-*+] )\[[xX]\] (.*)$/.exec(line))) out = `${m[1]}[ ] ${m[2]}`;
       else if ((m = /^(\s*)[-*+] (.*)$/.exec(line))) out = `${m[1]}- [ ] ${m[2]}`;
       else if ((m = /^(\s*)(.*)$/.exec(line))) out = `${m[1]}- [ ] ${m[2]}`;
-      const off = Math.min(pos - start, out.length);
+      const off = Math.min(Math.max(0, pos - start + out.length - line.length), out.length); // hinter dem Kästchen
       this.insertText(start, end, out, start + off);
     }
 
     insertLink() {
+      if (window.NW.addLink) return window.NW.addLink(); // Fenster mit der Adresse (Strg+K)
       const { selectionStart: s, selectionEnd: e, value: v } = this.ta;
       const sel = v.slice(s, e);
       if (/^https?:\/\//.test(sel)) {
@@ -260,7 +302,6 @@ window.NW = window.NW || {};
         if (k === 'b') return this.stop(e, () => this.wrap('**', '**', 'fett'));
         if (k === 'i') return this.stop(e, () => this.wrap('*', '*', 'kursiv'));
         if (k === 'k') return this.stop(e, () => this.insertLink());
-        if (k === 'j') return this.stop(e, () => this.insertToday());
         if (e.key === ' ') return this.stop(e, () => this.toggleTask());
       }
       if (mod && e.shiftKey && e.key.toLowerCase() === 'x') return this.stop(e, () => this.wrap('~~', '~~', 'durchgestrichen'));
@@ -317,13 +358,6 @@ window.NW = window.NW || {};
       void delta;
     }
 
-    // Heutiges Datum als [t: JJJJ-MM-TT] – identisch zum Datums-Button der Werkzeugleiste
-    insertToday() {
-      const t = new Date();
-      const iso = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-      this.wrap('[t: ', ']', iso);
-    }
-
     /* --------------------------------------------------- Einfügen / Ablegen */
 
     async attachFiles(files) {
@@ -352,7 +386,7 @@ window.NW = window.NW || {};
       }
       const text = cd.getData('text/plain');
       const { selectionStart: s, selectionEnd: en, value: v } = this.ta;
-      if (s !== en && /^https?:\/\/\S+$/.test(text.trim())) {
+      if (s !== en && /^https?:\/\/\S+$/.test(text.trim()) && !/^https?:\/\//.test(v.slice(s, en))) {
         e.preventDefault();
         this.insertText(s, en, `[${v.slice(s, en)}](${text.trim()})`);
         return;
@@ -413,7 +447,8 @@ window.NW = window.NW || {};
       if (!m) return this.closeAutocomplete();
       const query = m[1];
       const pages = this.opts.getPages ? this.opts.getPages() : [];
-      let items = query ? NW.fuzzy(query, pages, (p) => p.id, 8) : [...pages].sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 8);
+      const shown = pages.filter((p) => !/^Aufgaben(:|$)/.test(p.id)); // Aufgabenordner sind keine Seiten
+      let items = query ? NW.fuzzy(query, shown, (p) => p.id, 8) : [...shown].sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 8);
       items = items.map((p) => ({ kind: 'page', page: p }));
       const q = query.trim();
       if (q && !pages.some((p) => P.key(p.id) === P.key(q) || P.key(p.name) === P.key(q))) items.push({ kind: 'new', title: q });

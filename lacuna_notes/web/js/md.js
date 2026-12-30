@@ -23,8 +23,42 @@ window.NW = window.NW || {};
     },
   };
 
+  // Fußnoten [^1] und Kommentare [^k1]
+  const fnRef = {
+    name: 'fnref',
+    level: 'inline',
+    start: (src) => src.indexOf('[^'),
+    tokenizer(src) {
+      const m = /^\[\^([\p{L}\p{N}_-]+)\]/u.exec(src);
+      return m ? { type: 'fnref', raw: m[0], id: m[1] } : undefined;
+    },
+    renderer: (t) => `<sup class="fnref${t.id.startsWith('k') ? ' comment' : ''}">${NW.escapeHtml(t.id)}</sup>`,
+  };
+  const fnDef = {
+    name: 'fndef',
+    level: 'block',
+    start: (src) => src.match(/^\[\^/m)?.index,
+    tokenizer(src) {
+      const m = /^\[\^([\p{L}\p{N}_-]+)\]:[ \t]?([^\n]*(?:\n {4}[^\n]*)*)(?:\n+|$)/u.exec(src);
+      if (!m) return undefined;
+      return { type: 'fndef', raw: m[0], id: m[1], tokens: this.lexer.inlineTokens(m[2].replace(/\n {4}/g, '\n')) };
+    },
+    renderer(t) {
+      return `<div class="footnote${t.id.startsWith('k') ? ' comment' : ''}"><sup>${NW.escapeHtml(t.id)}</sup> ${this.parser.parseInline(t.tokens)}</div>`;
+    },
+  };
+
   const marked = new window.marked.Marked({ gfm: true, breaks: false });
-  marked.use({ extensions: [wikilink] });
+  marked.use({ extensions: [wikilink, fnRef, fnDef] });
+
+  // Aus style="…" wird nur eine Farbe übernommen, alles andere fällt weg. Gesetzt wird sie per Skript (CSP).
+  const COLOURS = /(?:^|;)\s*(color|background)\s*:\s*(#[0-9a-f]{6})\s*(?=;|$)/gi;
+  function colours(root) {
+    for (const el of root.querySelectorAll('[lnstyle]')) {
+      for (const m of (el.getAttribute('lnstyle') || '').matchAll(COLOURS)) el.style[m[1].toLowerCase() === 'color' ? 'color' : 'backgroundColor'] = m[2];
+      el.removeAttribute('lnstyle');
+    }
+  }
 
   const slug = (s) =>
     P.fold(s)
@@ -93,9 +127,16 @@ window.NW = window.NW || {};
   function render(container, text, opts) {
     ctx.pageId = opts.pageId || '';
     ctx.resolver = opts.resolver || null;
-    const raw = marked.parse(text || '');
-    const clean = window.DOMPurify.sanitize(raw, { USE_PROFILES: { html: true }, FORBID_TAGS: ['style', 'form', 'link', 'meta', 'base', 'iframe', 'frame', 'object', 'embed'], FORBID_ATTR: ['style'] });
+    const raw = marked.parse(text || '').replace(/<(span|mark) style="([^"<>]*)">/g, '<$1 lnstyle="$2">');
+    const clean = window.DOMPurify.sanitize(raw, { USE_PROFILES: { html: true }, FORBID_TAGS: ['style', 'form', 'link', 'meta', 'base', 'iframe', 'frame', 'object', 'embed', 'map', 'area', 'dialog', 'button', 'select', 'textarea'], FORBID_ATTR: ['style', 'id', 'name', 'popover', 'popovertarget'], ALLOW_DATA_ATTR: false, ADD_ATTR: ['lnstyle', 'data-target'], ADD_URI_SAFE_ATTR: ['lnstyle', 'data-target', 'title'] });
     container.innerHTML = clean;
+    // Nur eigene Klassen: fremde könnten Dialoge und Bedienelemente nachahmen
+    for (const el of container.querySelectorAll('[class]')) {
+      const own = [...el.classList].filter((c) => /^(wikilink|missing|fnref|comment|footnote|language-[\w+#.-]+)$/.test(c));
+      if (own.length) el.className = own.join(' ');
+      else el.removeAttribute('class');
+    }
+    colours(container);
 
     // Überschriften-Anker
     const used = new Set();
@@ -124,7 +165,11 @@ window.NW = window.NW || {};
     for (const a of container.querySelectorAll('a[href]')) {
       const href = a.getAttribute('href');
       if (a.classList.contains('wikilink')) continue;
-      if (/^https?:|^mailto:/i.test(href)) a.dataset.external = '1';
+      // Nur Webseiten sind anklickbar; das Ziel steht immer beim Darüberfahren. Mailadressen bleiben Text.
+      if (/^https?:/i.test(href)) {
+        a.dataset.external = '1';
+        a.setAttribute('title', href);
+      } else if (/^mailto:/i.test(href)) a.removeAttribute('href');
       else if (href.startsWith('#')) a.dataset.anchor = href.slice(1);
       else {
         const f = assetUrl(ctx.pageId, href);
@@ -157,5 +202,5 @@ window.NW = window.NW || {};
     return { taskCount };
   }
 
-  NW.md = { render, slug, assetUrl };
+  NW.md = { render, slug, assetUrl, colours, extensions: [fnDef] };
 })(window.NW);

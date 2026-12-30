@@ -38,6 +38,7 @@ Dein Notizbuch ist ein normaler Ordner mit Markdown-Dateien.
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 KEEP_VERSIONS, MIN_GAP = 30, 300
+MAX_PAGE = 10_000_000
 
 
 class Fail(Exception):
@@ -69,6 +70,11 @@ def atomic_write(path, data):
         tmp.unlink(missing_ok=True)
 
 
+def is_link(path):
+    """Verknüpfung oder Junction (Cloud-Platzhalter von OneDrive zählen nicht dazu)."""
+    return os.path.islink(path) or getattr(os.path, "isjunction", lambda p: False)(path)
+
+
 def natural(s):
     return [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in re.split(r"(\d+)", P.fold(s)) if x]
 
@@ -93,7 +99,9 @@ class Notebook:
             raise Fail(f"Kein Ordner: {root}")
         meta = nb.root / META_FILE
         try:
-            nb.meta.update(json.loads(meta.read_text("utf-8")))
+            data = json.loads(meta.read_text("utf-8"))
+            if isinstance(data, dict):
+                nb.meta.update(data)
         except (OSError, ValueError):
             if not meta.exists():
                 atomic_write(meta, json.dumps(nb.meta, ensure_ascii=False, indent=2) + "\n")
@@ -120,7 +128,11 @@ class Notebook:
 
     def abs(self, rel):
         """Pfad im Notizbuch. Alles, was nach dem Auflösen (auch über Verknüpfungen) außerhalb läge, wird abgelehnt."""
-        p = self.root.joinpath(*[s for s in str(rel).split("/") if s])
+        # Erst rein am Text prüfen: schon das Auflösen eines Netzwerkpfads würde dorthin verbinden
+        parts = [s for s in str(rel).replace("\\", "/").split("/") if s]
+        if any(":" in s or "\0" in s for s in parts):
+            raise Fail("Ungültiger Pfad")
+        p = self.root.joinpath(*parts)
         real = p.resolve()
         if real != self.root and self.root not in real.parents:
             raise Fail("Pfad liegt außerhalb des Notizbuchs")
@@ -141,7 +153,7 @@ class Notebook:
     def _files(self):
         found = {}
         for base, dirs, files in os.walk(self.root):
-            dirs[:] = [d for d in dirs if not d.startswith(".") and not os.path.islink(os.path.join(base, d))]
+            dirs[:] = [d for d in dirs if not d.startswith(".") and not is_link(os.path.join(base, d))]
             for f in files:
                 if f.startswith(".") or not f.lower().endswith(".md") or ":" in f:
                     continue
@@ -150,6 +162,8 @@ class Notebook:
                     if path.is_symlink():
                         self.abs(path.relative_to(self.root).as_posix())
                     st = path.stat()
+                    if st.st_size > MAX_PAGE:
+                        continue
                 except (OSError, Fail):
                     continue
                 rel = path.relative_to(self.root).as_posix()
@@ -498,9 +512,16 @@ class Notebook:
         self.scan()
         return {"stamp": stamp}
 
+    def _trash(self, stamp=""):
+        """Papierkorb-Pfad; eine Verknüpfung dort könnte auf die eigenen Notizen zeigen."""
+        for rel in (TRASH_DIR, f"{TRASH_DIR}/{stamp}"):
+            if is_link(self.root.joinpath(*[s for s in rel.split("/") if s])):
+                raise Fail("Der Papierkorb ist eine Verknüpfung und wird nicht angefasst.")
+        return self.abs(f"{TRASH_DIR}/{stamp}")
+
     def list_trash(self):
         out = []
-        base = self.abs(TRASH_DIR)
+        base = self._trash()
         for folder in base.iterdir() if base.is_dir() else []:
             try:
                 info = json.loads((folder / "_info.json").read_text("utf-8"))
@@ -513,7 +534,7 @@ class Notebook:
     def restore_trash(self, stamp):
         if not re.fullmatch(r"[\w-]+", stamp or ""):
             raise Fail("Ungültiger Eintrag")
-        base = self.abs(f"{TRASH_DIR}/{stamp}")
+        base = self._trash(stamp)
         i = json.loads((base / "_info.json").read_text("utf-8"))["id"]
         parts = i.split(":")
         moves = [(base.joinpath(*parts[:-1], parts[-1] + ".md"), self.page_path(i)), (base.joinpath(*parts), self.page_dir(i))]
@@ -528,7 +549,7 @@ class Notebook:
         return {"id": i}
 
     def empty_trash(self):
-        shutil.rmtree(self.abs(TRASH_DIR), ignore_errors=True)
+        shutil.rmtree(self._trash(), ignore_errors=True)
 
     def save_attachment(self, i, filename, data):
         i = self.find(i) or i
@@ -720,6 +741,25 @@ class Notebook:
             raise Fail("Die Aufgabe hat sich inzwischen geändert – Liste wird aktualisiert.")
         return lines, m, sha(disk[0])
 
+    def move_task(self, i, line, expect, target):
+        """Aufgabe samt eingerückten Unterzeilen auf eine andere Seite verschieben."""
+        lines, _, base = self._task_line(i, line, expect)
+        made = self.create_page(target)["id"]
+        if made == (self.find(i) or i):
+            return {"ok": True}
+        width = lambda s: len(s) - len(s.lstrip())
+        end = line + 1
+        while end < len(lines) and lines[end].strip() and width(lines[end]) > width(lines[line]):
+            end += 1
+        block = [x[width(lines[line]):] for x in lines[line:end]]
+        old = self._disk(made)[0]
+        head = old.rstrip()
+        sep = "\n" if P.TASK.match(head.split("\n")[-1]) else "\n\n"
+        # erst ans Ziel schreiben, dann entfernen: so geht nie etwas verloren
+        if not self.write_page(made, head + sep + "\n".join(block) + "\n", sha(old)).get("ok"):
+            raise Fail("Die Zielseite hat sich inzwischen geändert.")
+        return self.write_page(i, "\n".join(lines[:line] + lines[end:]), base)
+
     def toggle_task(self, i, line, expect):
         lines, m, base = self._task_line(i, line, expect)
         advanced = P.recur_advance(lines[line], date.today().isoformat())
@@ -731,12 +771,31 @@ class Notebook:
 
     def set_task_due(self, i, line, expect, due):
         lines, _, base = self._task_line(i, line, expect)
-        text = re.sub(r"\s*(?:\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2})", "", lines[line], count=1)
+        text = re.sub(r"\s*(?:" + P.MARK.pattern + ")", "", lines[line]) if P.TASK.match(lines[line]) else lines[line]
         if due:
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", due) or not P.to_iso(due):
                 raise Fail("Ungültiges Datum")
             text = text.rstrip() + f" [d: {due}]"
         lines[line] = text
+        return self.write_page(i, "\n".join(lines), base)
+
+    def set_task_text(self, i, line, expect, text):
+        """Wortlaut ändern; ein gesetztes Datum bleibt erhalten."""
+        lines, m, base = self._task_line(i, line, expect)
+        mark = P.MARK.pattern
+        clean = re.sub(r"\s+", " ", P.SIZE.sub("", re.sub(mark, "", str(text or "")))).strip()
+        if not clean:
+            raise Fail("Leerer Aufgabentext")
+        lines[line] = lines[line][:m.start(3)] + " ".join([clean, *[x.group(0) for x in P.SIZE.finditer(m[3])], *re.findall(mark, m[3])])
+        return self.write_page(i, "\n".join(lines), base)
+
+    def set_task_size(self, i, line, expect, size):
+        """Größe klein, mittel oder groß; leer entfernt sie."""
+        lines, m, base = self._task_line(i, line, expect)
+        if size not in ("", "klein", "mittel", "groß"):
+            raise Fail("Unbekannte Größe")
+        text = re.sub(r"\s*" + P.SIZE.pattern, "", lines[line]).rstrip()
+        lines[line] = f"{text} [g: {size}]" if size else text
         return self.write_page(i, "\n".join(lines), base)
 
     # ------------------------------------------------------------ Journal
@@ -757,10 +816,10 @@ class Notebook:
             on_day = p["id"].startswith("Journal:")
             if not on_day:
                 entries += [{"kind": "date", "id": p["id"], "name": p["name"], "line": d["line"], "text": d["text"]}
-                            for d in p["dates"] if d["iso"] == iso]
+                            for d in p["dates"] if d["iso"] == iso and not any(t["line"] == d["line"] for t in p["tasks"])]
             for t in p["tasks"]:
                 if t["due"] == iso:
-                    text = re.sub(r"\s*(?:\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2})", "", t["text"], count=1).strip()
+                    text = P.SIZE.sub("", P.MARK.sub("", t["text"])).strip()
                     entries.append({"kind": "task", "id": p["id"], "name": p["name"], "line": t["line"], "text": text,
                                     "done": t["done"], "rawText": t["text"], "onDayPage": on_day})
         entries.sort(key=lambda e: (natural(e["id"]), e["line"]))
@@ -772,10 +831,14 @@ class Notebook:
         return self.create_page(f"Journal:{year}:{month:02d}:{day:02d}", f"# {title}\n\n")
 
     def add_day_task(self, iso, text):
+        return self.add_task(self.ensure_journal(*map(int, iso.split("-")))["id"], text)
+
+    def add_task(self, i, text):
+        """Aufgabe ans Ende einer Seite schreiben; die Seite entsteht bei Bedarf."""
         clean = re.sub(r"\s+", " ", str(text or "")).strip()
         if not clean:
             raise Fail("Leerer Aufgabentext")
-        made = self.ensure_journal(*map(int, iso.split("-")))["id"]
+        made = self.create_page(i)["id"]
         old = self._disk(made)[0]
         base = old.rstrip()
         sep = "\n" if P.TASK.match(base.split("\n")[-1]) else "\n\n"

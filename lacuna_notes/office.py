@@ -1,15 +1,18 @@
 """Word (.docx) und LibreOffice (.odt) lesen und schreiben, ohne Zusatzpakete."""
+import copy
 import io
 import posixpath
 import re
 import struct
 import zipfile
 from xml.etree import ElementTree as ET
+from xml.parsers import expat
 from xml.sax.saxutils import escape, quoteattr
 
-from .md import merge
+from . import drawings
+from .md import all_runs, merge
 
-MAX_PART, MAX_TOTAL = 100_000_000, 400_000_000
+MAX_PART, MAX_TOTAL = 30_000_000, 200_000_000
 MONO = "Consolas"
 BOXES = {"☐": False, "☒": True, "☑": True}
 
@@ -48,6 +51,19 @@ def _external(href):
     return bool(re.match(r"(https?:|mailto:)", href, re.I))
 
 
+def refuse_dtd(data):
+    """Prüft mit dem XML-Leser selbst, damit keine andere Zeichenkodierung die Sperre umgeht."""
+    def found(*_):
+        raise ValueError("Das Dokument enthält eine DTD und wird nicht gelesen.")
+
+    parser = expat.ParserCreate()
+    parser.StartDoctypeDeclHandler = found
+    try:
+        parser.Parse(data, True)
+    except expat.ExpatError as e:
+        raise ValueError(f"Das Dokument ist beschädigt: {e}")
+
+
 class Archive:
     """ZIP mit Größenbegrenzung und ohne DTDs (Schutz vor Bomben)."""
 
@@ -68,9 +84,100 @@ class Archive:
         data = self.read(name)
         if data is None:
             return None
-        if b"<!DOCTYPE" in data[:4096] or b"<!ENTITY" in data:
-            raise ValueError("Das Dokument enthält eine DTD und wird nicht gelesen.")
+        refuse_dtd(data)
         return ET.fromstring(data)
+
+
+COMMENT = re.compile(r"^Kommentar(?: von ([^:]{1,80}))?: ")
+HEX = re.compile(r"#?([0-9a-fA-F]{6})$")
+NO_DRAWING = "Zeichnungen wurden nicht als Bild übernommen (dafür wird LibreOffice gebraucht); ihr Text bleibt erhalten."
+
+
+def _colour(value):
+    m = HEX.match(value or "")
+    return "#" + m[1].lower() if m else None
+
+
+def _split_notes(blocks):
+    """Fußnoten-Blöcke herausnehmen: -> (übrige Blöcke, {Kennung: Inline-Folge})."""
+    found = {}
+
+    def walk(bs):
+        out = []
+        for b in bs:
+            if b["t"] == "fn":
+                found[b["id"]] = b["c"]
+                continue
+            if b["t"] == "quote":
+                b = {**b, "blocks": walk(b["blocks"])}
+            elif b["t"] == "list":
+                b = {**b, "items": [{**i, "blocks": walk(i["blocks"])} for i in b["items"]]}
+            out.append(b)
+        return out
+
+    return walk(blocks), found
+
+
+def _prepare(blocks):
+    """Für den Export: unbekannte Verweise bleiben Text, unbenutzte Fußnoten werden Absätze."""
+    body, found = _split_notes(blocks)
+    used = set()
+
+    def fix(bs):
+        for runs in all_runs(bs):
+            for i, r in enumerate(runs):
+                if "fn" in r:
+                    if r["fn"] in found:
+                        used.add(r["fn"])
+                    else:
+                        runs[i] = {"text": f"[^{r['fn']}]"}
+
+    body = copy.deepcopy(body)
+    fix(body)
+    body += [{"t": "p", "c": [{"text": f"[{k}] "}] + v} for k, v in found.items() if k not in used]
+    return body, found
+
+
+def _note_text(runs):
+    """Fußnoten und Kommentare bestehen beim Export aus Text; Linkziele stehen dahinter."""
+    out = []
+    for r in runs:
+        if "text" in r:
+            href = r.get("href")
+            extra = f" ({href})" if href and _external(href) and href != r["text"] else ""
+            out.append({**{k: v for k, v in r.items() if k != "href"}, "text": r["text"] + extra})
+        elif r.get("br"):
+            out.append(r)
+    return out
+
+
+def _comment(runs):
+    """„Kommentar von X: …“ -> (X, Inhalt)."""
+    if runs and "text" in runs[0]:
+        m = COMMENT.match(runs[0]["text"])
+        if m:
+            return m[1] or "", [{**runs[0], "text": runs[0]["text"][m.end():]}] + runs[1:]
+    return "", runs
+
+
+def _finish_drawings(blocks, images, jobs, notes):
+    """Zeichnungen rendern; was nicht geht, wird durch seinen Text ersetzt."""
+    if not jobs:
+        return
+    keys = list(jobs)
+    results = drawings.render([jobs[k][0] for k in keys])
+    missing = {}
+    for key, png in zip(keys, results):
+        if png:
+            images[key] = png
+        else:
+            missing[key] = jobs[key][1]
+    if missing:
+        notes.add(NO_DRAWING)
+        for runs in all_runs(blocks):
+            for i, r in enumerate(runs):
+                if r.get("img") in missing:
+                    runs[i] = {"text": f"[Zeichnung: {missing[r['img']]}]" if missing[r["img"]] else "[Zeichnung]", "i": True}
 
 
 def _group(flat):
@@ -155,6 +262,12 @@ def _on(el, tag):
     return x is not None and x.get(W + "val") not in ("0", "false", "none")
 
 
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+HIGHLIGHT = {"yellow": "#ffff00", "green": "#00ff00", "cyan": "#00ffff", "magenta": "#ff00ff", "blue": "#0000ff", "red": "#ff0000",
+             "darkBlue": "#000080", "darkCyan": "#008080", "darkGreen": "#008000", "darkMagenta": "#800080", "darkRed": "#800000",
+             "darkYellow": "#808000", "darkGray": "#808080", "lightGray": "#c0c0c0"}
+
+
 def read_docx(data):
     """-> (Blöcke, {Bildschlüssel: Bytes}, Hinweise)"""
     z = Archive(data)
@@ -184,6 +297,127 @@ def read_docx(data):
             ref = n.find(W + "abstractNumId")
             formats[n.get(W + "numId")] = abstract.get(ref.get(W + "val") if ref is not None else None, {})
 
+    fns, jobs, boxes, shapes_here = [], {}, [], []
+    theme, style_xml = z.read("word/theme/theme1.xml"), z.read("word/styles.xml")
+
+    def note_part(part, tag):
+        root = z.xml(f"word/{part}.xml")
+        out = {}
+        for n in root.findall(W + tag) if root is not None else []:
+            if n.get(W + "type") in (None, "normal"):
+                out[n.get(W + "id")] = (n.findall(f".//{W}p"), n.get(W + "author", ""))
+        return out
+
+    parts = {"footnoteReference": note_part("footnotes", "footnote"), "endnoteReference": note_part("endnotes", "endnote"),
+             "commentReference": note_part("comments", "comment")}
+    counts = {"": 0, "k": 0}
+
+    def add_note(ref, wid):
+        paragraphs, author = parts[ref].get(wid, ([], ""))
+        runs = []
+        for p in paragraphs:
+            got = [{k: v for k, v in r.items() if k != "href"} for r in runs_of(p)]
+            if got:
+                runs += ([{"br": True}] if runs else []) + got
+        if runs and "text" in runs[0]:
+            runs[0]["text"] = runs[0]["text"].lstrip()
+        kind = "k" if ref == "commentReference" else ""
+        if kind:
+            runs.insert(0, {"text": f"Kommentar von {author.replace(':', ' ')}: " if author else "Kommentar: "})
+        counts[kind] += 1
+        ident = f"{kind}{counts[kind]}"
+        fns.append({"t": "fn", "id": ident, "c": merge(runs)})
+        return ident
+
+    def colours(rpr, fmt):
+        if rpr is None or fmt.get("code"):
+            return
+        high = rpr.find(W + "highlight")
+        shade = rpr.find(W + "shd")
+        bg = HIGHLIGHT.get(high.get(W + "val")) if high is not None else None
+        if not bg and shade is not None:
+            bg = _colour(shade.get(W + "fill"))
+            bg = None if bg == "#ffffff" else bg
+        colour = rpr.find(W + "color")
+        fg = _colour(colour.get(W + "val")) if colour is not None else None
+        if bg:
+            fmt["bg"] = bg
+        if fg and fg != "#000000" and not fmt.get("href") and (fg != "#ffffff" or bg):
+            fmt["color"] = fg
+
+    def text_box(content):
+        for p in content.iter(W + "p"):
+            runs = runs_of(p)
+            if runs:
+                boxes.append({"t": "quoteline", "c": runs})
+
+    def graphic(x, out):
+        """Bild, Textfeld oder Zeichnung."""
+        shapes = [e for e in x.iter() if e.tag.endswith("}wsp")]
+        blips = list(x.iter(A + "blip"))
+        contents = list(x.iter(W + "txbxContent"))
+        alt = next((e.get("descr", "") for e in x.iter() if e.tag.endswith("}docPr")), "")
+        alt = " ".join(re.sub(r"[\[\]]", "", alt).split())  # Zeilenumbrüche und Klammern brechen das Markdown
+        if blips and not shapes:
+            for blip in blips:
+                target = rels.get(blip.get(R + "embed"), (None, None))[0]
+                if not target:
+                    continue
+                part = posixpath.normpath(target.lstrip("/") if target.startswith("/") else "word/" + target)
+                blob = z.read(part)
+                if blob:
+                    key = f"doc-image-{len(images)}.{part.rsplit('.', 1)[-1]}"
+                    images[key] = blob
+                    out.append({"img": key, "alt": alt})
+            return
+        plain = len(shapes) == 1 and any(e.tag.endswith("}cNvSpPr") and e.get("txBox") == "1" for e in x.iter())
+        old_box = x.tag == W + "pict" and contents
+        if contents and (plain or old_box):
+            for c in contents:
+                text_box(c)
+            return
+        if any(e.tag.endswith(("}chart", "}relIds")) for e in x.iter()):
+            notes.add("Diagramme und SmartArt werden nicht übernommen.")
+            return
+        words = " ".join(t.text or "" for c in contents for t in c.iter(W + "t")).strip()
+        shapes_here.append((x, re.sub(r"[\[\]]", "", words), alt))
+
+    def flush(out):
+        """Die bis hier gesammelten Formen eines Absatzes werden zusammen ein Bild."""
+        if not shapes_here:
+            return
+        words = " ".join(w for _, w, _ in shapes_here if w)
+        alt = next((a for _, _, a in shapes_here if a), "")
+        job = drawings.docx_job([x for x, _, _ in shapes_here if x.tag == W + "drawing"], theme, style_xml)
+        shapes_here.clear()
+        if job:
+            key = f"doc-drawing-{len(jobs)}.png"
+            jobs[key] = (job, words)
+            out.append({"img": key, "alt": alt or (f"Zeichnung: {words}" if words else "Zeichnung")})
+        else:
+            notes.add(NO_DRAWING)
+            out.append({"text": f"[Zeichnung: {words}]" if words else "[Zeichnung]", "i": True})
+
+    def piece(x, fmt, out):
+        if x.tag == W + "t" and x.text:
+            out.append({"text": x.text, **fmt})
+        elif x.tag == W + "tab":
+            out.append({"text": " ", **fmt})
+        elif x.tag in (W + "br", W + "cr"):
+            if x.get(W + "type") != "page":
+                out.append({"br": True})
+        elif x.tag == W + "sym":
+            out.append({"text": "☐", **fmt})
+        elif x.tag[len(W):] in parts and x.tag.startswith(W):
+            out.append({"fn": add_note(x.tag[len(W):], x.get(W + "id"))})
+        elif x.tag in (W + "drawing", W + "pict"):
+            graphic(x, out)
+        elif x.tag == MC + "AlternateContent":
+            choice = x.find(MC + "Choice")
+            choice = choice if choice is not None else x.find(MC + "Fallback")
+            for inner in choice if choice is not None else []:
+                piece(inner, fmt, out)
+
     def runs_of(el, href=None):
         out = []
         for child in el:
@@ -202,36 +436,9 @@ def read_docx(data):
                     fmt["code"] = True
                 if href:
                     fmt["href"] = href
+                colours(rpr, fmt)
                 for x in child:
-                    if x.tag == W + "t" and x.text:
-                        out.append({"text": x.text, **fmt})
-                    elif x.tag == W + "tab":
-                        out.append({"text": " ", **fmt})
-                    elif x.tag in (W + "br", W + "cr"):
-                        if x.get(W + "type") != "page":
-                            out.append({"br": True})
-                    elif x.tag == W + "sym":
-                        out.append({"text": "☐", **fmt})
-                    elif x.tag in (W + "footnoteReference", W + "endnoteReference"):
-                        notes.add("Fuß- und Endnoten werden nicht übernommen.")
-                    elif x.tag == W + "commentReference":
-                        notes.add("Kommentare werden nicht übernommen.")
-                    elif x.tag == W + "drawing" or x.tag == W + "pict":
-                        blips = list(x.iter(A + "blip"))
-                        alt = next((e.get("descr", "") for e in x.iter() if e.tag.endswith("}docPr")), "")
-                        alt = " ".join(re.sub(r"[\[\]]", "", alt).split())  # Zeilenumbrüche und Klammern brechen das Markdown
-                        if not blips:
-                            notes.add("Zeichnungen und Textfelder werden nicht übernommen.")
-                        for blip in blips:
-                            target = rels.get(blip.get(R + "embed"), (None, None))[0]
-                            if not target:
-                                continue
-                            part = posixpath.normpath(target.lstrip("/") if target.startswith("/") else "word/" + target)
-                            blob = z.read(part)
-                            if blob:
-                                key = f"doc-image-{len(images)}.{part.rsplit('.', 1)[-1]}"
-                                images[key] = blob
-                                out.append({"img": key, "alt": alt})
+                    piece(x, fmt, out)
         return merge(out)
 
     def para(p):
@@ -240,6 +447,7 @@ def read_docx(data):
         style_id = style_el.get(W + "val") if style_el is not None else ""
         style = styles.get(style_id, style_id)
         runs = runs_of(p)
+        flush(runs)
         num = ppr.find(W + "numPr") if ppr is not None else None
         num = num if num is not None else style_num.get(style_id)
         outline = ppr.find(W + "outlineLvl") if ppr is not None else None
@@ -264,6 +472,8 @@ def read_docx(data):
                 b = para(child)
                 if b:
                     flat.append(b)
+                flat += boxes
+                boxes.clear()
             elif child.tag == W + "tbl":
                 rows = []
                 for tr in child.findall(W + "tr"):
@@ -272,6 +482,7 @@ def read_docx(data):
                         runs = []
                         for p in tc.iter(W + "p"):
                             got = runs_of(p)
+                            flush(got)
                             if got:
                                 runs += ([{"br": True}] if runs else []) + got
                         row.append(runs)
@@ -279,15 +490,21 @@ def read_docx(data):
                 if rows:
                     width = max(map(len, rows))
                     flat.append({"t": "table", "rows": _plain_header([r + [[]] * (width - len(r)) for r in rows])})
+                flat += boxes
+                boxes.clear()
             elif child.tag in (W + "sdt", W + "sdtContent", W + "ins"):
                 flat += body(child)
         return flat
 
-    return _group(body(doc.find(W + "body"))), images, sorted(notes)
+    blocks = _group(body(doc.find(W + "body"))) + fns
+    _finish_drawings(blocks, images, jobs, notes)
+    return blocks, images, sorted(notes)
 
 
 def write_docx(blocks, title="", load=lambda src: None):
     rels, media, numbering = [], {}, []
+    blocks, definitions = _prepare(blocks)
+    footnotes, comments = [], []
 
     def rel(kind, target, external=False):
         rid = f"rId{len(rels) + 10}"
@@ -302,6 +519,11 @@ def write_docx(blocks, title="", load=lambda src: None):
         props += "<w:b/>" if r.get("b") else ""
         props += "<w:i/>" if r.get("i") else ""
         props += "<w:strike/>" if r.get("s") else ""
+        if r.get("color"):
+            props += f'<w:color w:val="{r["color"][1:]}"/>'
+            extra = re.sub(r"<w:color [^>]*/>", "", extra)
+        if r.get("bg"):
+            props += f'<w:shd w:val="clear" w:color="auto" w:fill="{r["bg"][1:]}"/>'
         props += extra
         return f'<w:r>{"<w:rPr>" + props + "</w:rPr>" if props else ""}<w:t xml:space="preserve">{_xml(text)}</w:t></w:r>'
 
@@ -320,11 +542,24 @@ def write_docx(blocks, title="", load=lambda src: None):
                 f'<pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
                 f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>')
 
+    def reference(ident):
+        runs = _note_text(definitions[ident])
+        if ident.startswith("k"):
+            author, runs = _comment(runs)
+            comments.append(f'<w:comment w:id="{len(comments)}" w:author={quoteattr(author or "Lacuna Notes")}>{p(inline(runs))}</w:comment>')
+            return f'<w:r><w:commentReference w:id="{len(comments) - 1}"/></w:r>'
+        wid = len(footnotes) + 1
+        sup = '<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>'
+        footnotes.append(f'<w:footnote w:id="{wid}">{p(f"<w:r>{sup}<w:footnoteRef/></w:r>" + run(" ", {}) + inline(runs))}</w:footnote>')
+        return f'<w:r>{sup}<w:footnoteReference w:id="{wid}"/></w:r>'
+
     def inline(runs):
         out = []
         for r in runs:
             if r.get("br"):
                 out.append("<w:r><w:br/></w:r>")
+            elif "fn" in r:
+                out.append(reference(r["fn"]) if r["fn"] in definitions else run(f"[^{r['fn']}]", {}))
             elif "img" in r:
                 out.append(drawing(r["img"], r.get("alt")))
             elif r.get("href") and _external(r["href"]):
@@ -417,6 +652,16 @@ def write_docx(blocks, title="", load=lambda src: None):
         ("rels", "application/vnd.openxmlformats-package.relationships+xml"), ("xml", "application/xml"),
         ("png", "image/png"), ("jpg", "image/jpeg"), ("gif", "image/gif")))
     wm = "application/vnd.openxmlformats-officedocument.wordprocessingml."
+    extra_parts = {}
+    if footnotes:
+        separators = "".join(f'<w:footnote w:type="{kind}" w:id="{wid}"><w:p><w:r><w:{kind}/></w:r></w:p></w:footnote>'
+                             for wid, kind in ((-1, "separator"), (0, "continuationSeparator")))
+        extra_parts["footnotes"] = f'{head}<w:footnotes {ns}>{separators}{"".join(footnotes)}</w:footnotes>'
+    if comments:
+        extra_parts["comments"] = f'{head}<w:comments {ns}>{"".join(comments)}</w:comments>'
+    for part in extra_parts:
+        rel(part, part + ".xml")
+        types += f'<Override PartName="/word/{part}.xml" ContentType="{wm}{part}+xml"/>'
     for part, kind in (("document", "document.main"), ("styles", "styles"), ("numbering", "numbering")):
         types += f'<Override PartName="/word/{part}.xml" ContentType="{wm}{kind}+xml"/>'
     types += '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
@@ -433,6 +678,8 @@ def write_docx(blocks, title="", load=lambda src: None):
         z.writestr("word/document.xml", document)
         z.writestr("word/styles.xml", styles_xml)
         z.writestr("word/numbering.xml", numbering_xml)
+        for part, xml in extra_parts.items():
+            z.writestr(f"word/{part}.xml", xml)
         z.writestr("word/_rels/document.xml.rels", f'{head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{"".join(rels)}</Relationships>')
         for name, data in media.items():
             z.writestr("word/media/" + name, data)
@@ -458,7 +705,13 @@ def read_odt(data):
     if content is None:
         raise ValueError("Keine LibreOffice-Textdatei.")
     styles, lists, images, notes = {}, {}, {}, set()
-    for root in (z.xml("styles.xml"), content):
+    fns, jobs, boxes, counts = [], {}, [], {"": 0, "k": 0}
+    style_doc = z.xml("styles.xml")
+    auto_el = content.find(q("office:automatic-styles"))
+    named_el = style_doc.find(q("office:styles")) if style_doc is not None else None
+    automatic = list(auto_el) if auto_el is not None else []
+    named = list(named_el) if named_el is not None else []
+    for root in (style_doc, content):
         if root is None:
             continue
         for s in root.iter(q("style:style")):
@@ -474,6 +727,12 @@ def read_odt(data):
                 font = props.get(q("style:font-name")) or props.get(q("fo:font-family"))
                 if font:
                     fmt["code"] = bool(re.search("consolas|courier|mono", font, re.I))
+                if re.fullmatch(r"[PT]\d+", s.get(q("style:name"), "")):  # Farben nur, wenn direkt formatiert
+                    fg, bg = _colour(props.get(q("fo:color"))), _colour(props.get(q("fo:background-color")))
+                    if bg and bg != "#ffffff":
+                        fmt["bg"] = bg
+                    if fg and fg != "#000000" and (fg != "#ffffff" or bg):
+                        fmt["color"] = fg
             styles[s.get(q("style:name"))] = (s.get(q("style:parent-style-name")), s.get(q("style:display-name")), fmt)
         for ls in root.iter(q("text:list-style")):
             lists[ls.get(q("style:name"))] = {int(x.get(q("text:level"), "1")): x.tag == q("text:list-level-style-number") for x in ls}
@@ -497,10 +756,48 @@ def read_odt(data):
         fmt = {}
         for n in reversed(chain(name)[0]):
             fmt.update(styles[n][2])
-        return {k: True for k, v in fmt.items() if v}
+        return {k: v for k, v in fmt.items() if v}
+
+    def colour_of(name):
+        return {k: v for k, v in formatting(name).items() if k in ("color", "bg")}
+
+    def add_note(kind, paragraphs, author=""):
+        runs = []
+        for p in paragraphs:
+            got = [{k: v for k, v in r.items() if k != "href"} for r in runs_of(p, {})]
+            if got:
+                runs += ([{"br": True}] if runs else []) + got
+        if runs and "text" in runs[0]:
+            runs[0]["text"] = runs[0]["text"].lstrip()
+        if kind:
+            runs.insert(0, {"text": f"Kommentar von {author.replace(':', ' ')}: " if author else "Kommentar: "})
+        counts[kind] += 1
+        fns.append({"t": "fn", "id": f"{kind}{counts[kind]}", "c": merge(runs)})
+        return fns[-1]["id"]
+
+    def text_box(box):
+        for p in box.iter(q("text:p")):
+            runs = runs_of(p, {})
+            if runs:
+                boxes.append({"t": "quoteline", "c": runs})
+
+    def is_drawing(x):
+        return x.tag.startswith("{%s}" % NS["draw"]) and x.tag not in (q("draw:frame"), q("draw:a"))
+
+    def drawing(shapes, out):
+        words = " ".join("".join(p.itertext()).strip() for x in shapes for p in x.iter(q("text:p"))).strip()
+        words = re.sub(r"[\[\]]", "", words)
+        job = drawings.odt_job(shapes, automatic, named)
+        if job:
+            key = f"doc-drawing-{len(jobs)}.png"
+            jobs[key] = (job, words)
+            out.append({"img": key, "alt": f"Zeichnung: {words}" if words else "Zeichnung"})
+        else:
+            notes.add(NO_DRAWING)
+            out.append({"text": f"[Zeichnung: {words}]" if words else "[Zeichnung]", "i": True})
 
     def runs_of(el, fmt):
-        out = []
+        out, shapes = [], []
 
         def add(text):
             if text:
@@ -520,8 +817,18 @@ def read_odt(data):
                 out.append({"text": " ", **fmt})
             elif tag == q("text:line-break"):
                 out.append({"br": True})
-            elif tag in (q("text:note"), q("office:annotation")):
-                notes.add("Fußnoten und Kommentare werden nicht übernommen.")
+            elif tag == q("text:note"):
+                body_el = x.find(q("text:note-body"))
+                out.append({"fn": add_note("", body_el.findall(f".//{q('text:p')}") if body_el is not None else [])})
+            elif tag == q("office:annotation"):
+                author = x.findtext("{http://purl.org/dc/elements/1.1/}creator", "")
+                out.append({"fn": add_note("k", x.findall(f".//{q('text:p')}"), author)})
+            elif tag == q("office:annotation-end"):
+                pass
+            elif tag == q("draw:frame") and x.find(q("draw:text-box")) is not None and x.find(q("draw:image")) is None:
+                text_box(x.find(q("draw:text-box")))
+            elif is_drawing(x):
+                shapes.append(x)
             elif tag == q("draw:frame"):
                 image = x.find(q("draw:image"))
                 part = posixpath.normpath(image.get(q("xlink:href"), "")) if image is not None else ""
@@ -532,10 +839,12 @@ def read_odt(data):
                     alt = x.find(q("svg:desc"))
                     out.append({"img": key, "alt": (alt.text or "") if alt is not None else ""})
                 else:
-                    notes.add("Zeichnungen, Textfelder und verknüpfte Bilder werden nicht übernommen.")
+                    notes.add("Eingebettete Objekte und verknüpfte Bilder werden nicht übernommen.")
             else:
                 out += runs_of(x, fmt)
             add(x.tail)
+        if shapes:  # alle Formen eines Absatzes ergeben zusammen ein Bild
+            drawing(shapes, out)
         return merge(out)
 
     def para(p):
@@ -543,15 +852,29 @@ def read_odt(data):
         runs = runs_of(p, {})
         if p.tag == q("text:h"):
             return {"t": "h", "level": min(6, int(p.get(q("text:outline-level"), "1"))), "c": runs} if runs else None
-        named = style_name(name)
+        paint = colour_of(name)
+        if paint:  # ganzer Absatz direkt eingefärbt
+            runs = merge([{**paint, **r} if "text" in r else r for r in runs])
+        kind = style_name(name)
         if runs and "text" in runs[0]:
-            runs[0]["text"] = runs[0]["text"].lstrip() if "code" not in named.lower() and "Preformatted" not in named else runs[0]["text"]
-        return _paragraph(named, runs)
+            runs[0]["text"] = runs[0]["text"].lstrip() if "code" not in kind.lower() and "Preformatted" not in kind else runs[0]["text"]
+        return _paragraph(kind, runs)
 
     def walk(el, level=0, list_style=None):
-        flat = []
+        flat, loose = [], []
         for x in el:
-            if x.tag in (q("text:p"), q("text:h")):
+            flat += boxes
+            boxes.clear()
+            if x.tag == q("draw:frame") or is_drawing(x):  # an der Seite verankert, ohne Absatz
+                if x.find(q("draw:text-box")) is not None:
+                    text_box(x.find(q("draw:text-box")))
+                elif is_drawing(x):
+                    loose.append(x)
+                else:
+                    wrapper = ET.Element(q("text:p"))
+                    wrapper.append(x)
+                    flat.append({"t": "p", "c": runs_of(wrapper, {})})
+            elif x.tag in (q("text:p"), q("text:h")):
                 b = para(x)
                 if b:
                     flat.append(b)
@@ -593,10 +916,18 @@ def read_odt(data):
                     flat.append({"t": "table", "rows": _plain_header([r + [[]] * (width - len(r)) for r in rows])})
             elif x.tag in (q("text:section"), q("text:index-body"), q("text:table-of-content")):
                 flat += walk(x, level, list_style)
+        flat += boxes
+        boxes.clear()
+        if loose:
+            runs = []
+            drawing(loose, runs)
+            flat.append({"t": "p", "c": runs})
         return flat
 
     body = content.find(f"{q('office:body')}/{q('office:text')}")
-    return _group(walk(body)), images, sorted(notes)
+    blocks = _group(walk(body)) + fns
+    _finish_drawings(blocks, images, jobs, notes)
+    return blocks, images, sorted(notes)
 
 
 def _odt_text(s):
@@ -607,10 +938,23 @@ def _odt_text(s):
 
 
 def write_odt(blocks, title="", load=lambda src: None):
-    media, spans, counter = {}, {}, {"table": 0}
+    media, spans, counter = {}, {}, {"table": 0, "note": 0}
+    blocks, definitions = _prepare(blocks)
+
+    def reference(ident):
+        runs = _note_text(definitions[ident])
+        counter["note"] += 1
+        if ident.startswith("k"):
+            author, runs = _comment(runs)
+            return (f'<office:annotation><dc:creator>{_xml(author or "Lacuna Notes")}</dc:creator>'
+                    f'{p(inline(runs))}</office:annotation>')
+        number = sum(not k.startswith("k") for k in list(definitions)[:list(definitions).index(ident) + 1])
+        return (f'<text:note text:id="ftn{counter["note"]}" text:note-class="footnote"><text:note-citation>{number}</text:note-citation>'
+                f'<text:note-body>{p(inline(runs))}</text:note-body></text:note>')
 
     def span(r, header=False):
         flags = tuple(k for k in ("b", "i", "s", "code") if r.get(k) or (header and k == "b"))
+        flags += tuple((k, r[k]) for k in ("color", "bg") if r.get(k))
         text = _odt_text(r["text"])
         if not flags:
             return text
@@ -622,6 +966,8 @@ def write_odt(blocks, title="", load=lambda src: None):
         for r in runs:
             if r.get("br"):
                 out.append("<text:line-break/>")
+            elif "fn" in r:
+                out.append(reference(r["fn"]) if r["fn"] in definitions else _odt_text(f"[^{r['fn']}]"))
             elif "img" in r:
                 data = load(r["img"])
                 info = data and image_info(data)
@@ -681,13 +1027,15 @@ def write_odt(blocks, title="", load=lambda src: None):
         return out
 
     body = "".join(walk(blocks)) or p("")
-    ns = " ".join(f'xmlns:{k}="{v}"' for k, v in NS.items() if k != "manifest")
+    ns = " ".join(f'xmlns:{k}="{v}"' for k, v in NS.items() if k != "manifest") + ' xmlns:dc="http://purl.org/dc/elements/1.1/"'
     head = '<?xml version="1.0" encoding="UTF-8"?>'
     fonts = f'<office:font-face-decls><style:font-face style:name="{MONO}" svg:font-family="{MONO}" style:font-pitch="fixed"/></office:font-face-decls>'
     auto = []
     for flags, name in spans.items():
         props = {"b": 'fo:font-weight="bold"', "i": 'fo:font-style="italic"', "s": 'style:text-line-through-style="solid"', "code": f'style:font-name="{MONO}"'}
-        auto.append(f'<style:style style:name="{name}" style:family="text"><style:text-properties {" ".join(props[f] for f in flags)}/></style:style>')
+        paint = {"color": "fo:color", "bg": "fo:background-color"}
+        values = [props[f] if isinstance(f, str) else f'{paint[f[0]]}="{f[1]}"' for f in flags]
+        auto.append(f'<style:style style:name="{name}" style:family="text"><style:text-properties {" ".join(values)}/></style:style>')
     auto.append('<style:style style:name="PageHeading" style:family="paragraph" style:parent-style-name="Heading_20_1"><style:paragraph-properties fo:break-before="page"/></style:style>')
     auto.append('<style:style style:name="Cell" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #a0a6b4" fo:padding="0.15cm"/></style:style>')
     content = (f'{head}<office:document-content {ns} office:version="1.3">{fonts}<office:automatic-styles>{"".join(auto)}</office:automatic-styles>'

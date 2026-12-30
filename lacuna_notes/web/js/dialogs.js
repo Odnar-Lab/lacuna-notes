@@ -337,7 +337,7 @@ window.NW = window.NW || {};
                 )
               );
             })
-          : [h('div', { class: 'empty-note' }, 'Die Inbox ist leer. Mit Strg+Alt+N erfasst du von überall einen Gedanken.')])
+          : [h('div', { class: 'empty-note' }, 'Die Inbox ist leer. Mit „Schnell notieren“ im Menü „⋯“ erfasst du einen Gedanken.')])
       );
     draw();
     await modal({ title: 'Inbox sortieren', width: 680, body: h('div', null, dl, list), buttons: [{ label: 'Schließen', kind: 'primary', value: null }] });
@@ -484,7 +484,43 @@ window.NW = window.NW || {};
 
   /* ------------------------------------------------- Einstellungen */
 
-  async function settings(s, apply) {
+  async function settings(s, apply, version) {
+    // Grün (Standard), Blau, Orange, Rot, Gold und eine eigene Farbe
+    const COLOURS = ['#00b96b', '#2f7de1', '#e8590c', '#e03131', '#c9971c'];
+    let accent = s.accent || '';
+    const swatches = COLOURS.map((c, i) => {
+      const el = h('button', { type: 'button', class: 'accent-swatch', title: i ? c : 'Standard (Grün)', onclick: () => pickAccent(i ? c : '') });
+      el.style.background = c;
+      return el;
+    });
+    const own = h('input', { type: 'color', class: 'accent-own', title: 'Eigene Farbe wählen', value: accent || COLOURS[0], onchange: (e) => pickAccent(e.target.value) });
+    const mark = () => swatches.forEach((el, i) => el.classList.toggle('on', (accent || COLOURS[0]) === COLOURS[i]));
+    function pickAccent(c) {
+      accent = c;
+      own.value = c || COLOURS[0];
+      mark();
+      apply({ accent: c });
+    }
+    mark();
+
+    const found = h('span', { class: 'muted' });
+    const page = h('button', { class: 'btn small', hidden: true, onclick: () => invoke('update:open') }, 'Release-Seite öffnen');
+    const check = h(
+      'button',
+      {
+        class: 'btn small',
+        onclick: async () => {
+          check.disabled = true;
+          page.hidden = true;
+          found.textContent = 'Prüfe …';
+          const r = await invoke('update:check').catch(() => ({ state: 'error' }));
+          found.textContent = { current: 'Du hast die neueste Version', none: 'Noch keine veröffentlichte Version', error: 'Die Prüfung ist nicht gelungen (kein Netz?)', newer: 'Neue Version verfügbar:' }[r.state] + (r.state === 'newer' ? ' ' + r.latest : '');
+          page.hidden = r.state !== 'newer';
+          check.disabled = false;
+        },
+      },
+      'Nach Updates suchen'
+    );
     const radio = (name, value, label, cur, onchange) =>
       h('label', { class: 'opt' }, h('input', { type: 'radio', name, value, checked: cur === value, onchange: () => onchange(value) }), label);
     const fontVal = h('span', { class: 'muted' }, s.fontSize + ' px');
@@ -493,6 +529,8 @@ window.NW = window.NW || {};
       { class: 'settings' },
       h('h3', null, 'Design'),
       h('div', { class: 'opt-row' }, ['system', 'light', 'dark'].map((t) => radio('theme', t, { system: 'Wie System', light: 'Hell', dark: 'Dunkel' }[t], s.theme, (v) => apply({ theme: v })))),
+      h('h3', null, 'Akzentfarbe'),
+      h('div', { class: 'opt-row accent-row' }, swatches, own),
       h('h3', null, 'Schriftgröße im Editor'),
       h(
         'div',
@@ -512,7 +550,10 @@ window.NW = window.NW || {};
       h('h3', null, 'Sprache / Language'),
       h('div', { class: 'opt-row' }, ['de', 'en'].map((t) => radio('lang', t, { de: 'Deutsch', en: 'English' }[t], s.lang || 'de', (v) => apply({ lang: v })))),
       h('h3', null, 'Editor-Schrift'),
-      h('div', { class: 'opt-row' }, ['sans', 'mono'].map((t) => radio('efont', t, { sans: 'Proportional', mono: 'Festbreite' }[t], s.editorFont || 'sans', (v) => apply({ editorFont: v }))))
+      h('div', { class: 'opt-row' }, ['sans', 'mono'].map((t) => radio('efont', t, { sans: 'Proportional', mono: 'Festbreite' }[t], s.editorFont || 'sans', (v) => apply({ editorFont: v })))),
+      h('h3', null, 'Version ' + (version || '')),
+      h('div', { class: 'opt-row' }, check, found, page),
+      h('p', { class: 'field-hint' }, 'Fragt nur auf Klick bei api.github.com nach. Es werden keine Daten von dir gesendet und nichts wird installiert.')
     );
     await modal({ title: 'Einstellungen', body, width: 440, buttons: [{ label: 'Fertig', kind: 'primary', value: null }] });
   }
@@ -524,19 +565,21 @@ window.NW = window.NW || {};
     ['Strg+Umschalt+N', 'Neue Unterseite der aktuellen Seite'],
     ['Strg+P', 'Seite suchen und öffnen (mit > Befehle)'],
     ['Strg+Umschalt+F', 'Im ganzen Notizbuch suchen'],
-    ['Strg+J', 'Heutiges Datum einfügen'],
-    ['Strg+Umschalt+J', 'Journal von heute'],
+    ['Strg+J', 'Datum einfügen'],
     ['Strg+L', 'Link auf andere Seite einfügen'],
     ['Strg+E', 'Quelltext ein-/ausblenden'],
     ['Strg+Umschalt+B', 'Seitenpanel ein/aus'],
     ['Strg+Umschalt+H', 'Versionsverlauf der Seite'],
     ['Strg+Umschalt+T', 'Neue Seite aus Vorlage'],
-        ['Alt+← / Alt+→', 'Zurück / Vor'],
+    ['Alt+← / Alt+→', 'Zurück / Vor'],
+    ['F1', 'Handbuch'],
+    ['F5', 'Fenster neu laden'],
+    ['Strg+Umschalt+P', 'Befehle suchen'],
     ['F2', 'Seite umbenennen'],
     ['Strg+S', 'Jetzt speichern'],
     ['Strg+B / Strg+I', 'Fett / Kursiv'],
     ['Strg+Umschalt+X', 'Durchgestrichen'],
-    ['Strg+K', 'Link einfügen'],
+    ['Strg+K', 'Link ins Internet'],
     ['Strg+Leertaste', 'Aufgabe anlegen / abhaken'],
     ['[[', 'Seiten verknüpfen (mit Vorschlägen)'],
     ['Tab / Umschalt+Tab', 'Listenpunkt ein-/ausrücken'],

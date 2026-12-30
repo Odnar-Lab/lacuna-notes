@@ -4,6 +4,7 @@ import re
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -110,6 +111,21 @@ class Office(unittest.TestCase):
             self.assertIn("| **d** | e |", text)  # fett im Rumpf bleibt
         self.assertEqual(office._paragraph("Blockzitat", [{"text": "x"}])["t"], "quoteline")
 
+    def test_footnotes_comments_and_colours_survive(self):
+        text = ('Ein <span style="color:#c00000">rotes</span> und <mark style="background:#ffff00">**markiertes**</mark> Wort[^1] hier[^k1].\n\n'
+                '[^1]: Quelle A\n\n[^k1]: Kommentar von Prüfer: nachmessen\n')
+        blocks = md.parse(text)
+        self.assertEqual(md.write(blocks), text)
+        for kind in ("docx", "odt"):
+            data = getattr(office, "write_" + kind)(blocks, "T", lambda s: b"")
+            self.assertEqual(md.write(getattr(office, "read_" + kind)(data)[0]), text, kind)
+
+    def test_print_view_takes_only_colours_from_markup(self):
+        html = md.to_html(md.parse('<span style="color:#c00000">a</span> <span style="color:red;position:fixed">b</span> <img src=x onerror=1>'))
+        self.assertIn('data-style="color:#c00000;"', html)
+        self.assertNotIn("<span style=", html)
+        self.assertNotIn("<img", html)
+
     def test_list_styles_with_a_number_are_indented(self):
         self.assertEqual([office._style_level(x) for x in ("List Bullet", "List Bullet 2", "Aufzählungszeichen 3", "List_20_Number_20_2", "Aufzählungszeichen2", "Heading 2")], [0, 1, 2, 1, 1, 0])
 
@@ -144,6 +160,13 @@ class Books(unittest.TestCase):
         heads = [b["c"][0]["text"] for b in md.export_sections(self.nb) if b["t"] == "h"]
         self.assertEqual(heads, ["Journal", "Mittwoch, 30. Dezember 2026"])
         self.assertEqual(md.exported_count(self.nb), 1)
+
+    def test_footnotes_of_two_pages_stay_apart_in_the_export(self):
+        self.nb.write_page("A", "Eins[^1]\n\n[^1]: von A\n")
+        self.nb.write_page("B", "Zwei[^1]\n\n[^1]: von B\n")
+        text = md.write(md.export_sections(self.nb))
+        for part in ("Eins[^1]", "Zwei[^2]", "[^1]: von A", "[^2]: von B"):
+            self.assertIn(part, text)
 
     def test_links_follow_a_renamed_page(self):
         self.nb.create_page("Projekte:Alpha", "# Alpha\n")
@@ -219,6 +242,7 @@ class Server(unittest.TestCase):
         self.tmp.cleanup()
 
     def request(self, path, data=None, **headers):
+        headers.setdefault("Host", f"{self.app.host}:{self.server.server_address[1]}")
         req = urllib.request.Request(self.base + path, data=data, headers=headers)
         try:
             with urllib.request.urlopen(req) as res:
@@ -240,6 +264,28 @@ class Server(unittest.TestCase):
         self.assertEqual(self.request("/api/state:get", b"null", Cookie=self.cookie, Origin="http://evil.example", **{"X-Lacuna": "1"})[0], 403)
         self.assertEqual(self.request("/", Host="evil.example", Cookie=self.cookie)[0], 403)
 
+    def test_session_is_bound_to_its_own_name_and_the_ticket_works_once(self):
+        port = self.server.server_address[1]
+        self.assertEqual(self.request("/", Host=f"127.0.0.1:{port}", Cookie=self.cookie)[0], 403)
+
+        class Stay(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *a):
+                return None
+
+        def visit():
+            req = urllib.request.Request(f"{self.base}/?t={ticket}", headers={"Host": f"{self.app.host}:{port}"})
+            try:
+                with urllib.request.build_opener(Stay).open(req) as res:
+                    return res.status
+            except urllib.error.HTTPError as e:
+                return e.code
+
+        ticket = self.app.ticket
+        self.assertNotEqual(ticket, self.app.token)
+        self.assertEqual((visit(), visit()), (303, 403))
+        with self.assertRaises(OSError):
+            app.make_server(self.app, port)
+
     def test_static_files_stay_inside_web(self):
         self.assertEqual(self.request("/..%2fapp.py", Cookie=self.cookie)[0], 404)
         self.assertEqual(self.request("/js/app.js", Cookie=self.cookie)[0], 200)
@@ -258,7 +304,152 @@ class Server(unittest.TestCase):
         self.assertIn("Willkommen", self.request("/print", Cookie=self.cookie)[2].decode())
         r = self.call("board:write", {"name": "../B", "cards": [{"id": "1", "text": "a"}], "links": [], "baseHash": None})
         self.assertEqual(self.call("board:list"), ["-B"])
+        self.call("board:write", {"name": "weg", "cards": [], "links": [], "baseHash": None})
+        self.assertTrue(self.call("board:delete", "weg")["ok"])
+        self.assertEqual(self.call("board:list"), ["-B"])
         self.assertEqual(self.call("board:read", "-B")["hash"], r["hash"])
+
+
+class Hardening(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name).resolve()
+        self.nb = Notebook.create(self.root / "buch", "Buch", welcome=False)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_network_and_drive_paths_are_neutralised_without_touching_them(self):
+        for rel in ("\\\\fremd\\share\\a.png", "//fremd/share/a.png"):
+            self.assertEqual(self.nb.abs(rel).relative_to(self.nb.root).parts, ("fremd", "share", "a.png"))
+        for rel in ("C:\\Windows\\win.ini", "a.hta::$DATA"):
+            with self.assertRaises(Fail):
+                self.nb.abs(rel)
+
+    def test_hostile_text_is_parsed_quickly(self):
+        cases = ["**a " * 2000, "*a" + "\\" * 3000, "# a" + " " * 20000 + "b", "`" * 3000 + "a", "[r:" + " " * 20000,
+                 "|" + " " * 20000 + "x\n|" + " " * 20000 + "-x", "a" + " " * 20000 + "b", "<mark>" * 2000, "_a " * 3000,
+                 "- [ ] a [r:" + " " * 20000 + "x", "[[" * 5000, "](" * 5000, ">" * 3000 + " x", "- " * 3000 + "x"]
+        start = time.perf_counter()
+        for text in cases:
+            P.parse_page(text)
+            md.write(md.parse(text))
+        self.assertLess(time.perf_counter() - start, 20)
+
+    def test_only_harmless_files_are_opened_directly(self):
+        a, opened = app.App(home=self.root / "home"), []
+        a.open_notebook(self.nb.root)
+        for name in ("a.pdf", "b.html", "c.docm", "d.rdp", "e.svg", "f.library-ms"):
+            (self.nb.root / name).write_bytes(b"x")
+        real, app.open_path = app.open_path, lambda p: opened.append(Path(p).name)
+        try:
+            for name in ("a.pdf", "b.html", "c.docm", "d.rdp", "e.svg", "f.library-ms"):
+                a.call("open:file", name)
+        finally:
+            app.open_path = real
+        self.assertEqual(opened, ["a.pdf"] + ["buch"] * 5)
+
+    def test_imported_text_stays_text_and_pictures_must_be_pictures(self):
+        text = md.write([{"t": "p", "c": [{"text": '<div id="layer">'}]}])
+        self.assertIn("\\<div", text)
+        self.assertEqual(md.parse(text)[0]["c"], [{"text": '<div id="layer">'}])
+        blocks = [{"t": "p", "c": [{"img": "doc-image-0.html", "alt": "x"}]}]
+        sink = importers.Sink(self.nb.root)
+        importers.place_images(blocks, {"doc-image-0.html": b"<script>1</script>"}, sink, "Seite")
+        self.assertEqual((sink.stats["files"], "img" in blocks[0]["c"][0]), (0, False))
+
+    def test_dtd_is_refused_in_any_encoding(self):
+        for enc in ("utf-8", "utf-16"):
+            data = io.BytesIO()
+            with zipfile.ZipFile(data, "w") as z:
+                z.writestr("content.xml", f'<?xml version="1.0" encoding="{enc}"?><!DOCTYPE a [<!ENTITY e "X">]><a>&e;</a>'.encode(enc))
+            with self.assertRaises(ValueError):
+                office.Archive(data.getvalue()).xml("content.xml")
+
+    def test_broad_folders_are_never_notebooks(self):
+        home = Path.home()
+        for folder in (home, home / "Documents", home / "Desktop", home / "OneDrive - X", home / "OneDrive - X" / "Dokumente", Path(home.anchor), home.parent):
+            self.assertTrue(app.too_broad(folder), folder)
+        self.assertFalse(app.too_broad(home / "Documents" / "Lacuna Notes"))
+
+    def test_board_tasks_write_back_into_the_note(self):
+        self.nb.create_page("Seite", "# S\n\n- [ ] alt [d: 2027-01-05]\n")
+        self.nb.set_task_text("Seite", 2, "alt [d: 2027-01-05]", "neu\nzweite [d: 1999-01-01]")
+        self.assertIn("- [ ] neu zweite [d: 2027-01-05]", self.nb.read_page("Seite")["content"])
+        with self.assertRaises(Fail):
+            self.nb.set_task_text("Seite", 2, "alt [d: 2027-01-05]", "x")
+
+    def test_inserted_date_counts_for_a_task(self):
+        self.nb.create_page("Seite", "- [ ] a [t: 2027-01-05]\n")
+        self.assertEqual(self.nb.tasks()[0]["due"], "2027-01-05")
+        self.assertEqual([e["kind"] for e in self.nb.day_entries("2027-01-05")["entries"]], ["task"])
+        self.nb.set_task_due("Seite", 0, "a [t: 2027-01-05]", "2027-01-07")
+        self.assertEqual(self.nb.read_page("Seite")["content"], "- [ ] a [d: 2027-01-07]\n")
+
+    def test_update_check_reads_only_versions(self):
+        import urllib.error
+        from unittest import mock
+        from lacuna_notes import updates
+        for answer, state in (({"tag_name": "v99.0.0"}, "newer"), ({"tag_name": "v1.0.0"}, "current"), ({"tag_name": "<b>"}, "none"),
+                              (urllib.error.HTTPError(updates.API_URL, 404, "", {}, None), "none"), (OSError(), "error")):
+            with mock.patch.object(updates, "_fetch", side_effect=[answer]):
+                self.assertEqual(updates.check()["state"], state)
+
+    def test_task_folder_takes_new_tasks(self):
+        self.nb.add_task("Aufgaben:Umbau", "Waende\nstreichen")
+        self.nb.add_task("Aufgaben:Umbau", "Boden")
+        self.assertIn("- [ ] Waende streichen\n- [ ] Boden\n", self.nb.read_page("Aufgaben:Umbau")["content"])
+
+    def test_task_size_is_kept_in_the_note(self):
+        self.nb.create_page("Seite", "- [ ] a [d: 2027-01-05]\n")
+        self.nb.set_task_size("Seite", 0, "a [d: 2027-01-05]", "groß")
+        self.assertIn("- [ ] a [d: 2027-01-05] [g: groß]", self.nb.read_page("Seite")["content"])
+        self.nb.set_task_text("Seite", 0, "a [d: 2027-01-05] [g: groß]", "b")
+        self.assertIn("- [ ] b [g: groß] [d: 2027-01-05]", self.nb.read_page("Seite")["content"])
+        with self.assertRaises(Fail):
+            self.nb.set_task_size("Seite", 0, "b [g: groß] [d: 2027-01-05]", "riesig")
+
+    def test_task_moves_to_a_folder(self):
+        self.nb.create_page("Seite", "- [x] a [d: 2027-01-05]\n  - Notiz\n- [ ] b\n")
+        self.nb.move_task("Seite", 0, "a [d: 2027-01-05]", "Aufgaben:Umbau")
+        self.assertEqual(self.nb.read_page("Seite")["content"], "- [ ] b\n")
+        self.assertIn("- [x] a [d: 2027-01-05]\n  - Notiz\n", self.nb.read_page("Aufgaben:Umbau")["content"])
+
+    def test_only_web_and_mail_addresses_are_opened(self):
+        from unittest import mock
+        from lacuna_notes import app as A
+        with mock.patch.object(A.webbrowser, "open") as opened:
+            A.App.c_open_external(None, "https://example.org/a?b=1")
+            for bad in ("mailto:a@b.de", "file:///C:/x", "C:\\x.exe", "javascript:alert(1)", "https://a b", ""):
+                with self.assertRaises(Fail):
+                    A.App.c_open_external(None, bad)
+        opened.assert_called_once_with("https://example.org/a?b=1")
+
+    def test_hostile_board_files_are_cleaned(self):
+        from lacuna_notes.app import clean_board
+        cards, links = clean_board({"cards": [{"id": "a", "x": 1, "y": 2, "size": "constructor", "color": "\"><img>", "alone": 1},
+                                              {"id": "b", "x": "1", "y": 2}, 7],
+                                    "links": [{"from": "a", "to": "b"}, {"from": "a", "to": "a", "cut": True}, None]})
+        self.assertEqual(cards, [{"id": "a", "x": 1, "y": 2, "text": ""}])
+        self.assertEqual(links, [{"from": "a", "to": "a", "cut": True}])
+        self.assertEqual(clean_board([1, 2]), ([], []))
+
+    def test_broken_settings_file_and_linked_folders(self):
+        (self.nb.root / "lacuna-notes.json").write_text("[1]", "utf-8")
+        outside = self.root / "fremd"
+        outside.mkdir()
+        (outside / "Geheim.md").write_text("geheim", "utf-8")
+        if os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(str(outside), str(self.nb.root / "Link"))
+            _winapi.CreateJunction(str(self.nb.root), str(self.nb.root / ".lacuna-notes-trash"))
+        nb = Notebook.open(self.nb.root)
+        self.assertNotIn("Link:Geheim", nb.pages)
+        if os.name == "nt":
+            with self.assertRaises(Fail):
+                nb.empty_trash()
+            os.rmdir(self.nb.root / "Link")
+            os.rmdir(self.nb.root / ".lacuna-notes-trash")
 
 
 if __name__ == "__main__":

@@ -37,18 +37,74 @@
     return invoke('settings:set', patch).catch(() => {});
   };
 
+  // Akzentfarbe: ohne eigene Wahl gilt das Grün aus dem Stylesheet
+  function applyAccent(colour) {
+    const st = document.documentElement.style;
+    const names = ['--accent', '--accent-hover', '--accent-soft', '--accent-fg', '--sb-active'];
+    names.forEach((n) => st.removeProperty(n));
+    if (!/^#[0-9a-f]{6}$/i.test(colour || '')) return;
+    const n = parseInt(colour.slice(1), 16);
+    const light = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.5;
+    [colour, `color-mix(in srgb, ${colour} 85%, #000)`, `color-mix(in srgb, ${colour} 16%, var(--bg))`, light ? '#111111' : '#ffffff', colour].forEach((v, i) => st.setProperty(names[i], v));
+  }
+
   function applySettings() {
     const s = state.settings;
     const root = document.documentElement;
     root.style.setProperty('--editor-size', (s.fontSize || 15) + 'px');
     root.style.setProperty('--sbw', (s.sidebarWidth || 280) + 'px');
+    root.dataset.theme = s.theme || 'system';
+    applyAccent(s.accent);
     document.body.classList.toggle('editor-mono', s.editorFont === 'mono');
     $('#app').classList.toggle('no-panel', !s.panel);
     setView(s.view === 'source' ? 'source' : 'live', { silent: true });
   }
 
-  function insertToday() {
-    editor.insertToday();
+  // Datum wählen und als [t: …] setzen; hat die Aufgabenzeile schon eins, wird es ersetzt
+  function insertDate() {
+    const source = state.settings.view === 'source';
+    if (!source && !live.selectRendered() && !live.active) return toast('Erst in den Text klicken oder eine Stelle markieren.');
+    const at = source ? src.ta.selectionEnd : live.offset();
+    const before = editor.value; // Stelle jetzt merken, ein Dialog kann den offenen Absatz schließen
+    const ta = source ? src.ta : live.active.ta;
+    const part = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim(); // markierter Text wird zur Aufgabe
+    const iso = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString('sv-SE');
+    const german = (d) => d.split('-').reverse().join('.');
+    const set = (date) => {
+      const start = before.slice(0, at).lastIndexOf('\n') + 1;
+      const next = before.indexOf('\n', at);
+      const end = next < 0 ? before.length : next;
+      const line = before.slice(start, end);
+      const mark = /\[d:\s*\d{4}-\d{2}-\d{2}\]|📅\s*\d{4}-\d{2}-\d{2}|\[t:\s*[\d.-]+\]/;
+      const stamp = `[t: ${date}]`;
+      const space = at > start && !/\s/.test(before[at - 1]) ? ' ' : '';
+      // Bei Aufgaben zählt die Zeile, nicht die Cursorstelle
+      const isTask = /^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]/.test(line);
+      if (part && !part.includes('\n') && !isTask) {
+        const text = part.replace(new RegExp('\\s*(?:' + mark.source + ')', 'g'), '').trim();
+        const rest = before.slice(end).replace(/^\n+/, '');
+        const list = /^\s*(?:[-*+]|\d+[.)])\s/.test(rest);
+        editor.value = `${before.slice(0, end)}\n\n- [ ] ${text} ${stamp}\n${rest ? (list ? '' : '\n') + rest : ''}`;
+        onEditorInput();
+        return toast('Als Aufgabe angelegt.');
+      }
+      editor.value = isTask
+        ? before.slice(0, start) + `${line.replace(new RegExp('\\s*(?:' + mark.source + ')', 'g'), '').replace(/\s+$/, '')} ${stamp}` + before.slice(end)
+        : before.slice(0, at) + space + stamp + before.slice(at);
+      onEditorInput();
+    };
+    const pickOwn = async () => {
+      const input = h('input', { type: 'date', class: 'due-input', value: iso(0) });
+      const ok = await NW.modal({ title: 'Datum wählen …', body: input, buttons: [{ label: 'Abbrechen', value: null }, { label: 'Einfügen', kind: 'primary', value: true }] });
+      if (ok && input.value) set(input.value);
+    };
+    const r = document.querySelector('#toolbar [data-date]').getBoundingClientRect();
+    NW.contextMenu(r.left, r.bottom + 4, [
+      ...(part ? [{ label: 'Markiertes als Aufgabe bis:', disabled: true }, '-'] : []),
+      ...[['Heute', 0], ['Morgen', 1], ['In einer Woche', 7]].map(([label, n]) => ({ label, icon: 'calendar', hint: german(iso(n)), action: () => set(iso(n)) })),
+      '-',
+      { label: 'Datum wählen …', action: pickOwn },
+    ]);
   }
 
   function makeFacade() {
@@ -84,7 +140,7 @@
         } else live.restore(sn);
       },
     };
-    for (const m of ['wrap', 'setLineKind', 'toggleTask', 'insertLink', 'insertBlock', 'insertWikiLink', 'insertText', 'insertToday', 'attachFiles']) {
+    for (const m of ['wrap', 'setLineKind', 'toggleTask', 'insertLink', 'insertBlock', 'insertWikiLink', 'insertText', 'attachFiles', 'paint']) {
       f[m] = (...a) => target()[m](...a);
     }
     return f;
@@ -118,6 +174,7 @@
   function buildChrome() {
     setIcon($('#btnNewPage'), 'plus', 16);
     setIcon($('#btnTrash'), 'trash', 16);
+    $('#btnBoard').replaceChildren(iconEl('columns', 16), 'Board');
     setIcon($('#btnInbox'), 'inbox', 16);
     setIcon($('#btnSettings'), 'sliders', 16);
     setIcon($('#btnBack'), 'arrowLeft', 16);
@@ -157,7 +214,8 @@
     $('#btnNewPage').onclick = () => app.newPage();
     $('#btnTrash').onclick = () => NW.dialogs.trash((id) => afterRestore(id));
     $('#btnInbox').onclick = () => cmdInbox();
-    $('#btnSettings').onclick = () => NW.dialogs.settings(state.settings, (patch) => { app.setSetting(patch); applySettings(); });
+    $('#btnBoard').onclick = () => NW.board();
+    $('#btnSettings').onclick = () => NW.dialogs.settings(state.settings, (patch) => { app.setSetting(patch); applySettings(); }, state.version);
     $('#btnBack').onclick = () => go(-1);
     $('#btnForward').onclick = () => go(1);
     $('#btnPanel').onclick = togglePanel;
@@ -192,7 +250,75 @@
     });
   }
 
+  /* ------------------------------------------------------------ Farben und Kommentare */
+
+  const COLOURS = {
+    color: [['Rot', '#e05252'], ['Orange', '#e08a21'], ['Grün', '#1fa870'], ['Blau', '#3b82c4'], ['Lila', '#8e63ce']],
+    bg: [['Gelb', '#ffff00'], ['Grün', '#a6f0b0'], ['Blau', '#a9dcff'], ['Rot', '#ffc2c2'], ['Orange', '#ffd59e']],
+  };
+
+  // Liegt eine Auswahl vor? In der Live-Ansicht zählt auch eine Markierung im fertigen Text.
+  function pickText() {
+    // Eine Markierung im fertigen Text geht vor einem noch offenen Absatz
+    if (state.settings.view !== 'source' && !live.selectRendered() && !live.active) return false;
+    const ta = state.settings.view === 'source' ? src.ta : live.active.ta;
+    return ta.selectionStart !== ta.selectionEnd;
+  }
+
+  function colourMenu(ev, kind) {
+    const r = ev.currentTarget.getBoundingClientRect();
+    ev.stopPropagation();
+    if (!pickText()) return toast('Erst Text markieren.');
+    NW.contextMenu(r.left, r.bottom + 4, [
+      ...COLOURS[kind].map(([label, colour]) => ({ label, swatch: colour, action: () => editor.paint(kind, colour) })),
+      '-',
+      { label: 'Ohne Farbe', action: () => editor.paint(kind, null) },
+    ]);
+  }
+
+  async function addComment() {
+    if (!state.cur) return;
+    const source = state.settings.view === 'source';
+    if (!source && !live.selectRendered() && !live.active) return toast('Erst in den Text klicken oder eine Stelle markieren.');
+    const at = source ? src.ta.selectionEnd : live.offset();
+    const before = editor.value; // die Stelle jetzt merken, der Dialog kann den offenen Absatz schließen
+    const text = await NW.prompt({ title: 'Kommentar einfügen', label: 'Dein Kommentar', okText: 'Einfügen' });
+    if (!text || !text.trim()) return;
+    const number = 1 + Math.max(0, ...[...before.matchAll(/\[\^k(\d+)\]/g)].map((m) => Number(m[1])));
+    const marked = `${before.slice(0, at)}[^k${number}]${before.slice(at)}`;
+    editor.value = `${marked.replace(/\s+$/, '')}\n\n[^k${number}]: Kommentar: ${text.trim()}\n`;
+    onEditorInput();
+  }
+
+  // Internetadresse: ein Fenster fragt nach der Adresse, den Rest macht das Programm
+  async function addLink() {
+    if (!state.cur) return;
+    if (!pickText() && state.settings.view !== 'source') return toast('Erst in den Text klicken oder eine Stelle markieren.');
+    const source = state.settings.view === 'source';
+    const ta = source ? src.ta : live.active.ta;
+    const raw = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    const part = /[\n\[\]]/.test(raw) ? '' : raw.trim();
+    const end = (source ? ta.selectionEnd : live.offset()) - (part ? raw.length - raw.trimEnd().length : 0);
+    const start = end - part.length;
+    const before = editor.value; // die Stelle jetzt merken, das Fenster kann den offenen Absatz schließen
+    const isUrl = /^https?:\/\/\S+$/i.test(part);
+    let url = await NW.prompt({ title: 'Internetadresse verlinken', label: 'Adresse', placeholder: 'www.beispiel.de', value: isUrl ? part : '', okText: 'Einfügen' });
+    url = (url || '').trim();
+    if (!url) return;
+    if (/^mailto:|^[^\/\s]+@[^\/\s]+$/i.test(url)) return toast('Hier sind nur Internetadressen möglich.');
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    url = url.replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29');
+    const label = part && !isUrl ? part : url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+    editor.value = `${before.slice(0, start)}[${label}](${url})${before.slice(end)}`;
+    onEditorInput();
+  }
+
+  NW.addLink = addLink;
+
   /* ------------------------------------------------------------ Werkzeugleiste */
+
+  // ganz rechts in der Leiste
+  const atEnd = (b) => (b.classList.add('at-end'), b);
 
   function buildToolbar() {
     const tb = $('#toolbar');
@@ -200,6 +326,7 @@
     const btn = (icon, title, fn, text) =>
       h('button', { class: 'tb-btn' + (text ? ' text' : ''), title, onmousedown: (e) => e.preventDefault(), onclick: fn }, text ? text : iconEl(icon, 16));
     const sep = () => h('span', { class: 'tb-sep' });
+    const dated = (el) => ((el.dataset.date = ''), el);
     tb.replaceChildren(
       btn('bold', 'Fett (Strg+B)', () => editor.wrap('**', '**', 'fett')),
       btn('italic', 'Kursiv (Strg+I)', () => editor.wrap('*', '*', 'kursiv')),
@@ -208,17 +335,20 @@
       btn(null, 'Überschrift 1', () => editor.setLineKind('h1'), 'H1'),
       btn(null, 'Überschrift 2', () => editor.setLineKind('h2'), 'H2'),
       btn(null, 'Überschrift 3', () => editor.setLineKind('h3'), 'H3'),
+      btn('textColor', 'Textfarbe', (e) => colourMenu(e, 'color')),
+      btn('marker', 'Markieren', (e) => colourMenu(e, 'bg')),
       sep(),
       btn('list', 'Aufzählung', () => editor.setLineKind('bullet')),
       btn(null, 'Nummerierte Liste', () => editor.setLineKind('number'), '1.'),
-      btn('checkSquare', 'Aufgabe (Strg+Leertaste)', () => editor.toggleTask()),
+      btn('checkSquare', 'Aufgabe (Strg+Leertaste)', () => { pickText(); editor.toggleTask(); }),
       btn('quote', 'Zitat', () => editor.setLineKind('quote')),
       sep(),
-      btn('link', 'Link (Strg+K)', () => editor.insertLink()),
-      btn('wiki', 'Seitenlink [[ ]] (Strg+L)', () => palette.open({ mode: 'insert' })),
-      btn('calendar', 'Datum einfügen [t: …] (Strg+J) – erscheint im Journal-Kalender', () => insertToday()),
+      btn('link', 'Internetadresse verlinken (Strg+K)', () => addLink()),
+      btn('wiki', 'Markierten Text mit einer Seite verknüpfen (Strg+L)', () => palette.open({ mode: 'insert' })),
+      dated(btn('calendar', 'Datum einfügen (Strg+J) – erscheint im Kalender', () => insertDate())),
       btn('image', 'Bild oder Datei anhängen', () => fileInput.click()),
       btn('minus', 'Trennlinie', () => editor.insertBlock('\n---\n\n')),
+      atEnd(btn('comment', 'Kommentar einfügen', () => addComment())),
       fileInput
     );
   }
@@ -239,7 +369,7 @@
         { class: 'welcome-card' },
         h('div', { class: 'logo' }, iconEl('book', 34)),
         h('h1', null, 'Lacuna Notes'),
-        h('p', null, 'Dein Wiki-Notizbuch: verlinkte Seiten, Journal, Aufgaben – als einfache Markdown-Dateien, in einem Ordner Ihrer Wahl.'),
+        h('p', null, 'Dein Wiki-Notizbuch: verlinkte Seiten, Kalender, Aufgaben – als einfache Markdown-Dateien, in einem Ordner Ihrer Wahl.'),
         h(
           'div',
           { class: 'welcome-actions' },
@@ -670,22 +800,6 @@
     $('#btnForward').disabled = state.nav.i >= state.nav.stack.length - 1;
   }
 
-  app.openJournal = async (y, m, d) => {
-    try {
-      await flushSave();
-      const r = await invoke('journal:ensure', { year: y, month: m, day: d });
-      await refreshIndex();
-      await app.openPage(r.id);
-    } catch (e) {
-      toast(e.message, { kind: 'error' });
-    }
-  };
-  app.openJournalToday = () => {
-    const t = new Date();
-    sidebar.jMonth = { y: t.getFullYear(), m: t.getMonth() + 1 };
-    return app.openJournal(t.getFullYear(), t.getMonth() + 1, t.getDate());
-  };
-
   app.searchTag = (tag) => {
     sidebar.setSearch('#' + tag);
   };
@@ -716,12 +830,11 @@
           { class: 'empty-card' },
           iconEl('book', 40),
           h('h2', null, state.pages.length ? 'Wähle eine Seite aus' : 'Dein Notizbuch ist noch leer'),
-          h('p', null, 'Lege eine neue Seite an, öffne das heutige Journal oder suche mit Strg+P.'),
+          h('p', null, 'Lege eine neue Seite an oder suche mit Strg+P.'),
           h(
             'div',
             { class: 'welcome-actions' },
             h('button', { class: 'btn primary', onclick: () => app.newPage() }, iconEl('plus', 15), ' Neue Seite'),
-            h('button', { class: 'btn', onclick: () => app.openJournalToday() }, iconEl('calendar', 15), ' Heute (Journal)')
           )
         )
       );
@@ -915,7 +1028,25 @@
     return invoke('attach:save', { id: state.cur.id, name: file.name, data });
   }
 
+  let linking = null; // markierter Text, der zur Verknüpfung wird
+  app.markLink = () => {
+    linking = null;
+    if (!state.cur || !pickText()) return;
+    const source = state.settings.view === 'source';
+    const ta = source ? src.ta : live.active.ta;
+    const raw = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    const text = raw.trim();
+    if (!text || /[\n\[\]|]/.test(text)) return;
+    const end = (source ? ta.selectionEnd : live.offset()) - (raw.length - raw.trimEnd().length);
+    linking = { id: state.cur.id, before: editor.value, start: end - text.length, end, text };
+  };
   app.insertLink = (target) => {
+    const l = linking;
+    linking = null;
+    if (l && state.cur && state.cur.id === l.id) {
+      editor.value = `${l.before.slice(0, l.start)}[[${target}${target === l.text ? '' : '|' + l.text}]]${l.before.slice(l.end)}`;
+      return onEditorInput();
+    }
     editor.focus();
     editor.insertWikiLink(target);
   };
@@ -976,17 +1107,19 @@
 
   app.newPage = async (prefill = '') => {
     if (!state.nb) return;
+    // Bei „Eltern:“ steht die Elternseite fest; getippt wird nur der neue Name
+    const parent = prefill.endsWith(':') ? prefill.slice(0, -1) : '';
     const name = await NW.prompt({
       title: prefill ? 'Neue Unterseite' : 'Neue Seite',
       label: 'Name der Seite',
-      value: prefill,
+      value: parent ? '' : prefill,
       placeholder: 'z. B. Projekte:Alpha',
-      hint: 'Mit „:“ legst du Namensräume an (Projekte:Alpha liegt unter „Projekte“).',
+      hint: parent ? '↳ ' + parent.split(':').join(' › ') : 'Mit „:“ legst du Namensräume an (Projekte:Alpha liegt unter „Projekte“).',
       okText: 'Anlegen',
       validate: (v) => (P.sanitizeId(v) ? null : 'Bitte einen Namen eingeben.'),
     });
     if (name == null) return;
-    app.createAndOpen(P.sanitizeId(name));
+    app.createAndOpen(P.sanitizeId(parent ? parent + ':' + name : name));
   };
 
   app.renamePage = async (id) => {
@@ -1170,8 +1303,7 @@
     { id: 'template', label: 'Neue Seite aus Vorlage …', hint: 'Strg+Umschalt+T', run: cmdFromTemplate },
     { id: 'orphans', label: 'Seiten ohne Verknüpfung anzeigen (verwaist)', run: cmdOrphans },
     { label: 'Neue Unterseite der aktuellen Seite', hint: 'Strg+Umschalt+N', run: () => state.cur && app.newPage(state.cur.id + ':') },
-    { label: 'Datum einfügen [t: heute] (erscheint im Kalender)', hint: 'Strg+J', run: () => insertToday() },
-    { id: 'journal-today', label: 'Journal: heute', hint: 'Strg+Umschalt+J', run: () => app.openJournalToday() },
+    { label: 'Datum einfügen (erscheint im Kalender)', hint: 'Strg+J', run: () => insertDate() },
     { label: 'Im Notizbuch suchen', hint: 'Strg+Umschalt+F', run: () => sidebar.focusSearch() },
     { label: 'Quelltext ein-/ausblenden', hint: 'Strg+E', run: cycleView },
     { label: 'Seitenpanel ein/aus', hint: 'Strg+Umschalt+B', run: togglePanel },
@@ -1209,6 +1341,7 @@
 
   function setTheme(t) {
     app.setSetting({ theme: t });
+    applySettings();
   }
 
   async function onCmd(name) {
@@ -1222,7 +1355,6 @@
     }
     const map = {
       'new-page': () => app.newPage(),
-      'journal-today': () => app.openJournalToday(),
       'new-notebook': cmdNewNotebook,
       'open-notebook': cmdOpenNotebook,
       import: cmdImport,
@@ -1294,15 +1426,11 @@
         e.preventDefault();
         return sidebar.focusSearch();
       }
-      if (k === 'j' && e.shiftKey) {
-        e.preventDefault();
-        return app.openJournalToday();
-      }
       if (k === 'j' && !e.shiftKey) {
         // Im Editor hat die Taste das Datum schon eingefügt (defaultPrevented) – sonst hier nachholen.
         const handled = e.defaultPrevented;
         e.preventDefault();
-        if (!handled && state.cur) insertToday();
+        if (!handled && state.cur) insertDate();
         return;
       }
       if (k === 'e' && !e.shiftKey) {
