@@ -70,9 +70,17 @@ Das Programm bleibt im entpackten Ordner, leg ihn also dorthin, wo er bleiben da
 
 Lacuna Notes entsteht unter Windows. macOS und Linux sind noch nicht ausprobiert.
 
-## Zusammen mit Lacuna Agent
+## Noch besser mit Lacuna Agent
 
-Gib [Lacuna Agent](https://github.com/Odnar-Lab/lacuna-agent) deinen Notizbuch-Ordner als freigegebenen Ordner. Ein lokales KI-Modell kann dann deine Seiten lesen und schreiben.
+Ein KI-Helfer, der auf deinem eigenen Rechner läuft, ohne Konto und ohne Cloud. In der Voreinstellung fragt er, bevor er etwas ändert. Gib ihm deinen Notizordner frei und er fasst Seiten zusammen, legt Aufgaben an und ordnet dein Vorhaben.
+
+So leicht geht es (ab Lacuna Agent 0.6.3):
+
+1. Lege in Lacuna Notes ein Notizbuch an.
+2. Öffne in Lacuna Agent links „Agenten“, wähle einen Agenten und klicke beim Notizbuch auf „Freigeben“.
+3. Schreib ihm im Chat, was er tun soll, zum Beispiel: „Strukturiere das Notizbuch und erstelle Aufgaben und ein Board.“
+
+[Projektseite](https://odnar-lab.github.io/lacuna-agent/) · [GitHub](https://github.com/Odnar-Lab/lacuna-agent)
 
 ## Gut zu wissen
 

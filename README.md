@@ -70,9 +70,17 @@ The program stays in the unpacked folder, so put it where it may stay. To try it
 
 Lacuna Notes is developed on Windows. macOS and Linux are untried so far.
 
-## Together with Lacuna Agent
+## Even better with Lacuna Agent
 
-Add your notebook folder to [Lacuna Agent](https://github.com/Odnar-Lab/lacuna-agent) as a shared folder. A local AI model can then read and write your pages.
+An AI helper that runs on your own computer, with no account and no cloud. By default it asks before it changes anything. Share your notes folder with it and it summarises pages, creates tasks and puts your project in order.
+
+This is how easy it is (Lacuna Agent 0.6.3 or newer):
+
+1. Create a notebook in Lacuna Notes.
+2. In Lacuna Agent, open “Agents” on the left, choose an agent and click “Share” next to the notebook.
+3. Tell it in the chat what to do, for example: “Structure the notebook and create tasks and a board.”
+
+[Project page](https://odnar-lab.github.io/lacuna-agent/en.html) · [GitHub](https://github.com/Odnar-Lab/lacuna-agent)
 
 ## Good to know
 
