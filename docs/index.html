@@ -23,7 +23,7 @@ h1 { font-size:clamp(2.4rem,7vw,5rem); line-height:1.05; margin:24px 0 20px; let
 .btn.ghost { border:1px solid var(--line); color:var(--text); }
 .btn:hover { transform:translateY(-3px); }
 .pills { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:26px 0 0; padding:0; list-style:none; }
-.pills li { border:1px solid #0bd36855; background:#0bd36814; border-radius:999px; padding:5px 16px; font-size:.95rem; }
+.pills li { color:var(--text); border:1px solid #0bd36855; background:#0bd36814; border-radius:999px; padding:5px 16px; font-size:.95rem; }
 .shot { display:block; width:100%; border-radius:14px; border:1px solid var(--line); box-shadow:0 30px 80px #000a, 0 0 70px #0bd3682e; }
 .hero { margin:56px auto 0; }
 section { padding:96px 0 0; }
@@ -77,11 +77,11 @@ html[lang=de] [lang=en], html[lang=en] [lang=de] { display:none; }
 <p class="lead" lang="de">Aufgeräumt schreiben, verlinken und planen. Jede Seite ist eine Markdown-Datei auf deinem Rechner, ohne Konto und ohne Server im Netz.</p>
 <p class="lead" lang="en">Write, link and plan without clutter. Every page is a Markdown file on your computer, with no account and no server on the internet.</p>
 <div class="cta-row">
-<a class="btn main" href="https://github.com/Odnar-Lab/lacuna-notes"><span lang="de">Herunterladen</span><span lang="en">Download</span></a>
-<a class="btn" href="#start"><span lang="de">So startest du</span><span lang="en">How to start</span></a>
-<a class="btn" lang="de" href="LacunaNotes-Handbuch.html">Handbuch</a>
-<a class="btn" lang="en" href="LacunaNotes-Manual.html">Manual</a>
+<a class="btn main" href="https://github.com/Odnar-Lab/lacuna-notes/archive/refs/heads/main.zip">⬇ <span lang="de">Kostenlos herunterladen</span><span lang="en">Download for free</span></a>
+<a class="btn ghost" href="https://github.com/Odnar-Lab/lacuna-notes"><span lang="de">Quelltext auf GitHub</span><span lang="en">Source on GitHub</span></a>
 </div>
+<ul class="pills"><li>Windows · macOS · Linux</li><li><span lang="de">MIT-Lizenz</span><span lang="en">MIT license</span></li><li><span lang="de">Deutsch &amp; English</span><span lang="en">English &amp; German</span></li><li><span lang="de">Keine Zusatzpakete</span><span lang="en">No extra packages</span></li></ul>
+<p class="note"><a href="#start"><span lang="de">So startest du</span><span lang="en">How to start</span></a> · <a lang="de" href="LacunaNotes-Handbuch.html">Handbuch</a><a lang="en" href="LacunaNotes-Manual.html">Manual</a></p>
 <div class="hero"><img class="shot" src="editor.jpg" width="1280" height="802" alt="Lacuna Notes: Seite mit Links, Aufgaben und Tabelle"></div>
 </header>
 
@@ -128,9 +128,9 @@ html[lang=de] [lang=en], html[lang=en] [lang=de] { display:none; }
 <section>
 <h2 lang="de">Auch neu: Lacuna PDF</h2>
 <h2 lang="en">Also new: Lacuna PDF</h2>
-<p lang="de">PDFs lesen, kommentieren, unterschreiben, schwärzen und Seiten ordnen, in einem eigenen Fenster auf deinem Rechner. Kostenlos und ohne Konto. Eine frühe Version für Windows.</p>
-<p lang="en">Read, comment, sign, redact and arrange PDFs in a window of its own, on your computer. Free and without an account. An early version for Windows, with a German interface.</p>
-<p><a href="https://github.com/Odnar-Lab/lacuna-pdf">GitHub</a></p>
+<p lang="de">PDFs lesen, kommentieren, unterschreiben, schwärzen und Seiten ordnen auf deinem Rechner. Kostenlos und ohne Konto. Eine frühe Version für Windows.</p>
+<p lang="en">Read, comment, sign, redact and arrange PDFs on your computer. Free and without an account. An early version for Windows.</p>
+<p><a href="https://odnar-lab.github.io/lacuna-pdf/"><span lang="de">Lacuna PDF ansehen</span><span lang="en">See Lacuna PDF</span></a> · <a href="https://github.com/Odnar-Lab/lacuna-pdf">GitHub</a></p>
 </section>
 
 <section id="start">

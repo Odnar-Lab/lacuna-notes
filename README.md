@@ -84,7 +84,7 @@ This is how easy it is (Lacuna Agent 0.6.3 or newer):
 
 ## Also new: Lacuna PDF
 
-Read, comment, sign, redact and arrange PDFs in a window of its own, on your computer. Free and without an account. An early version for Windows, with a German interface.
+Read, comment, sign, redact and arrange PDFs in a window of its own, on your computer. Free and without an account. An early version for Windows.
 
 [GitHub](https://github.com/Odnar-Lab/lacuna-pdf)
 
