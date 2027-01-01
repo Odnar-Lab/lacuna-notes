@@ -678,6 +678,7 @@ def make_server(app, port=0):
 
 def open_window(url):
     """In Chrome oder Chromium als eigenes Fenster ohne Adresszeile, sonst im Standardbrowser."""
+    from . import winicon
     candidates = [shutil.which(n) for n in ("google-chrome", "google-chrome-stable", "chrome", "chromium", "chromium-browser")]
     if sys.platform == "darwin":
         for apps in (Path("/Applications"), Path.home() / "Applications"):
@@ -687,6 +688,7 @@ def open_window(url):
             candidates += [os.path.join(base, *p, "Application", "chrome.exe") for p in (("Google", "Chrome"), ("Chromium",))]
     for exe in candidates:
         if exe and os.path.isfile(exe):
+            winicon.apply()
             subprocess.Popen([exe, f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
     webbrowser.open(url)

@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.png" alt="" width="128"></p>
+<p align="center"><img src="docs/banner-de.png" alt="" width="420"></p>
 
 <h1 align="center">Lacuna Notes</h1>
 

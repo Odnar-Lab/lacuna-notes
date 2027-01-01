@@ -66,7 +66,7 @@ def targets():
 def _windows(path):
     pyw = Path(sys.executable).with_name("pythonw.exe")  # ohne Konsolenfenster
     env = dict(os.environ, LN_LNK=str(path), LN_TARGET=str(pyw if pyw.is_file() else sys.executable),
-               LN_ARGS=f'"{ROOT / "Lacuna-Notes.pyw"}"', LN_WD=str(ROOT), LN_ICON=str(WEB / "icon.ico"), LN_DESC=ABOUT)
+               LN_ARGS=f'"{ROOT / "Lacuna-Notes.pyw"}"', LN_WD=str(ROOT), LN_ICON=str(WEB / "lacuna-notes.ico"), LN_DESC=ABOUT)
     r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", PS], env=env, capture_output=True,
                        timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode != 0 or not path.is_file():
